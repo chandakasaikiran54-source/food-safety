@@ -44,7 +44,7 @@ exports.identifyBiryaniFood = async (req, res, next) => {
                 console.error(`[Food ID] AI Service unreachable:`, error.message);
                 return res.status(503).json({
                     success: false,
-                    message: 'Food Identification AI Service is currently unavailable. Please verify ai-service is running on port 8000.'
+                    message: 'Food identification AI service is currently unavailable.'
                 });
             }
         }

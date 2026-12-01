@@ -54,7 +54,7 @@ const AppContent = () => {
             <Route path="/result/:id" element={<ProtectedRoute><Result /></ProtectedRoute>} />
             <Route path="/raw-food-scan" element={<ProtectedRoute><RawFoodScan /></ProtectedRoute>} />
             <Route path="/raw-food-result/:id" element={<ProtectedRoute><RawFoodResult /></ProtectedRoute>} />
-            <Route path="/food-identification" element={<ProtectedRoute><FoodIdentification /></ProtectedRoute>} />
+            <Route path="/food-identification" element={<FoodIdentification />} />
             <Route path="/rice-intelligence" element={<ProtectedRoute><RiceIntelligence /></ProtectedRoute>} />
             <Route path="/microbial-analysis" element={<ProtectedRoute><MicrobialAnalysis /></ProtectedRoute>} />
             <Route path="/microbial-result/:id" element={<ProtectedRoute><MicrobialResult /></ProtectedRoute>} />

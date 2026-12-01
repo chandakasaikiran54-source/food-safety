@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FiArrowLeft, FiAlertTriangle, FiCheckCircle, FiInfo } from 'react-icons/fi';
-import api from '../utils/api';
+import api, { resolveAssetUrl } from '../utils/api';
 
 const RawFoodResult = () => {
   const { id } = useParams();
@@ -89,7 +89,7 @@ const RawFoodResult = () => {
       <div className="glass-card mb-6" style={{ overflow: 'hidden' }}>
         <div style={{ position: 'relative', width: '100%' }}>
           <img 
-            src={`http://localhost:5000${result.imageUrl}`} 
+            src={resolveAssetUrl(result.imageUrl)} 
             alt="Scanned Food" 
             style={{ width: '100%', maxHeight: '500px', objectFit: 'contain', borderBottom: '1px solid var(--glass-border)', display: 'block' }} 
             onLoad={(e) => {

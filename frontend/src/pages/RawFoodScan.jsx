@@ -16,8 +16,8 @@ const RawFoodScan = () => {
   const navigate = useNavigate();
 
   const startCamera = async () => {
-    if (!window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-      setError('Camera access requires HTTPS or localhost. Please open the application using a secure connection.');
+    if (!window.isSecureContext) {
+      setError('Camera access requires HTTPS or a secure browser context. Please upload an image instead.');
       return;
     }
 

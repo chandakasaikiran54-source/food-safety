@@ -65,3 +65,13 @@ ai-service/pulao_*.jpg
 biryani/dataset/
 food-identification/biryani/dataset/
 ml/biryani/datasets/ood_test/
+
+
+# Local training caches, prepared datasets, and heavy checkpoints
+.cache/
+biryani_classifier/data/
+biryani_classifier/heldout_samples/
+biryani_classifier/*.keras
+biryani_classifier/dataset_manifest.json
+biryani_classifier/dataset_examples.png
+biryani_classifier/test_errors.png

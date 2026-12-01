@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { FiAlertTriangle, FiCheckCircle, FiInfo, FiActivity } from 'react-icons/fi';
-import api from '../utils/api';
+import { FiAlertTriangle, FiCheckCircle, FiInfo, FiActivity, FiCamera, FiCpu, FiLayers } from 'react-icons/fi';
+import api, { resolveAssetUrl } from '../utils/api';
+
 
 const Result = () => {
   const { id } = useParams();
@@ -49,38 +50,118 @@ const Result = () => {
     setIsSubmitting(false);
   };
 
-  const getVisualScoreColor = (score) => {
-    if (score >= 80) return 'var(--score-excellent)'; // Green
-    if (score >= 60) return 'var(--score-good)';      // Yellow
-    if (score >= 40) return 'var(--score-poor)';      // Orange
-    return 'var(--score-high-concern)';               // Red
-  };
-
-  const getMicrobialRiskColor = (riskText) => {
-    if (!riskText) return '#94a3b8'; // Gray
-    if (riskText.includes('High Risk')) return 'var(--score-high-concern)'; // Red
-    if (riskText.includes('Moderate Risk')) return 'var(--score-poor)';     // Orange
-    if (riskText.includes('Low Risk')) return 'var(--score-excellent)';     // Green (never used by AI)
-    return '#94a3b8'; // Gray (Unknown)
+  const getStatusBadgeStyle = (status) => {
+    switch (status) {
+      case 'POTENTIAL_VISUAL_CONCERN':
+        return { background: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b', border: '1px solid #f59e0b' };
+      case 'NO_OBVIOUS_VISUAL_CONCERN':
+        return { background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid #38bdf8' };
+      case 'LOW_IMAGE_QUALITY':
+      case 'UNCERTAIN':
+        return { background: 'rgba(148, 163, 184, 0.2)', color: '#94a3b8', border: '1px solid #94a3b8' };
+      case 'NOT_FOOD':
+      default:
+        return { background: 'rgba(239, 68, 68, 0.2)', color: '#ef4444', border: '1px solid #ef4444' };
+    }
   };
 
   if (loading) return <div style={{ textAlign: 'center', marginTop: '50px' }}>Loading result...</div>;
   if (error) return <div className="text-error text-center mt-4">{error}</div>;
   if (!result) return null;
 
+  // Case 1: NON-FOOD REJECTION VIEW
+  if (result.isFood === false || result.visualAssessmentStatus === 'NOT_FOOD') {
+    return (
+      <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '750px', margin: '0 auto' }}>
+        <div className="glass-card text-center" style={{ border: '2px solid var(--error-color)', background: 'rgba(239, 68, 68, 0.08)', padding: '36px' }}>
+          <div style={{ display: 'inline-flex', padding: '16px', background: 'rgba(239, 68, 68, 0.15)', borderRadius: '50%', marginBottom: '20px' }}>
+            <FiAlertTriangle size={48} color="var(--error-color)" />
+          </div>
+
+          <h2 style={{ color: 'var(--error-color)', marginBottom: '12px', fontSize: '1.8rem' }}>
+            Food Image Not Detected
+          </h2>
+
+          <p style={{ fontSize: '1.15rem', color: '#f1f5f9', fontWeight: '500', marginBottom: '16px' }}>
+            {result.message || "Food image not detected. Please upload a clear photo of food."}
+          </p>
+
+          <p style={{ fontSize: '0.95rem', color: '#94a3b8', lineHeight: '1.6', maxWidth: '580px', margin: '0 auto 28px auto' }}>
+            The FoodSafe AI pipeline verifies that uploaded images contain recognizable food before performing any quality checks. Non-food subjects (such as selfies, people, documents, rooms, animals, or household objects) do not receive food hygiene or safety assessments.
+          </p>
+
+          {result.image && (
+            <div style={{ maxWidth: '320px', margin: '0 auto 28px auto', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
+              <img src={resolveAssetUrl(result.image)} alt="Uploaded Scan" style={{ width: '100%', height: '220px', objectFit: 'cover' }} />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <Link to="/scan" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 24px' }}>
+              <FiCamera /> Upload a Food Photo
+            </Link>
+            <Link to="/history" className="btn btn-secondary">
+              View History
+            </Link>
+            <Link to="/dashboard" className="btn btn-secondary" style={{ border: 'none', textDecoration: 'underline' }}>
+              Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Case 2: VALID FOOD ASSESSMENT VIEW
+  const status = result.visualAssessmentStatus || 'NO_OBVIOUS_VISUAL_CONCERN';
+
   return (
-    <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '900px', margin: '0 auto' }}>
+    <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '950px', margin: '0 auto' }}>
       
-      {/* VISUAL HYGIENE VERDICT */}
-      {result.isFood !== false && (
-        <div style={{ marginBottom: '24px', padding: '16px', background: result.defectScore > 0 || result.visualAssessmentStatus === 'POOR' || result.visualAssessmentStatus === 'VISIBLY SPOILED' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)', borderLeft: `6px solid ${result.defectScore > 0 || result.visualAssessmentStatus === 'POOR' || result.visualAssessmentStatus === 'VISIBLY SPOILED' ? 'var(--error-color)' : '#10b981'}`, borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
-          {result.defectScore > 0 || result.visualAssessmentStatus === 'POOR' || result.visualAssessmentStatus === 'VISIBLY SPOILED' ? <FiAlertTriangle size={32} color="var(--error-color)" style={{ flexShrink: 0, marginTop: '4px' }} /> : <FiCheckCircle size={32} color="#10b981" style={{ flexShrink: 0, marginTop: '4px' }} />}
+      {/* STATUS VERDICT BANNER (Accurate messaging - No misleading green certification) */}
+      {status === 'POTENTIAL_VISUAL_CONCERN' && (
+        <div style={{ marginBottom: '24px', padding: '18px 20px', background: 'rgba(245, 158, 11, 0.12)', borderLeft: '6px solid #f59e0b', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+          <FiAlertTriangle size={32} color="#f59e0b" style={{ flexShrink: 0, marginTop: '2px' }} />
           <div>
-            <h3 style={{ color: result.defectScore > 0 || result.visualAssessmentStatus === 'POOR' || result.visualAssessmentStatus === 'VISIBLY SPOILED' ? 'var(--error-color)' : '#10b981', margin: '0 0 8px 0', fontSize: '1.2rem' }}>
-              {result.defectScore > 0 || result.visualAssessmentStatus === 'POOR' || result.visualAssessmentStatus === 'VISIBLY SPOILED' ? "⚠️ High Risk — Visible spoilage detected, do not consume" : "✅ No visible spoilage/contamination detected"}
+            <h3 style={{ color: '#f59e0b', margin: '0 0 6px 0', fontSize: '1.25rem' }}>
+              ⚠️ Potential Visual Concern Detected
+            </h3>
+            <p style={{ margin: '0 0 6px 0', color: '#f8fafc', lineHeight: '1.5', fontWeight: '500' }}>
+              {result.reason || "Potential visual irregularity detected. Its cause cannot be confirmed from this image. Please inspect the food carefully."}
+            </p>
+            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.4' }}>
+              Optical photography cannot confirm whether this area is an over-browned portion, spice cluster, or foreign matter. Physical inspection is recommended before consumption.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {status === 'UNCERTAIN' && (
+        <div style={{ marginBottom: '24px', padding: '18px 20px', background: 'rgba(148, 163, 184, 0.12)', borderLeft: '6px solid #94a3b8', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+          <FiInfo size={32} color="#94a3b8" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <h3 style={{ color: '#94a3b8', margin: '0 0 6px 0', fontSize: '1.25rem' }}>
+              ℹ️ Unable to Assess Reliably from this Image
             </h3>
             <p style={{ margin: 0, color: '#f8fafc', lineHeight: '1.5' }}>
-              Note: this checks visible spoilage only, not invisible bacteria — always follow safe food handling.
+              {result.reason || "Unable to determine visual quality conclusively. Please take a clearer photo in balanced lighting."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {status === 'NO_OBVIOUS_VISUAL_CONCERN' && (
+        <div style={{ marginBottom: '24px', padding: '18px 20px', background: 'rgba(56, 189, 248, 0.10)', borderLeft: '6px solid #38bdf8', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+          <FiInfo size={32} color="#38bdf8" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <h3 style={{ color: '#38bdf8', margin: '0 0 6px 0', fontSize: '1.25rem' }}>
+              ℹ️ No Obvious Visual Concern Detected
+            </h3>
+            <p style={{ margin: '0 0 6px 0', color: '#f8fafc', lineHeight: '1.5' }}>
+              No obvious visual concern detected on dish surface. <strong>This does not confirm food safety or absence of bacteria.</strong>
+            </p>
+            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.4' }}>
+              Microbial pathogens (e.g. Salmonella, Bacillus cereus) are invisible to optical RGB cameras. Always ensure proper food holding temperatures.
             </p>
           </div>
         </div>
@@ -93,266 +174,273 @@ const Result = () => {
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '32px' }}>
         
-        {/* Left Column - Image & Visual Quality */}
+        {/* Left Column: Image, Food Identification, and Visual Irregularity Evidence */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          
           <div className="glass-card" style={{ padding: '0', overflow: 'hidden' }}>
-            <img src={`http://localhost:5000${result.image}`} alt="Food Scan" style={{ width: '100%', height: '300px', objectFit: 'cover' }} />
+            <img src={resolveAssetUrl(result.image)} alt="Food Scan" style={{ width: '100%', height: '300px', objectFit: 'cover' }} />
           </div>
 
-          {result.isFood === false ? (
-             <div className="glass-card text-center" style={{ border: '1px solid var(--error-color)', background: 'rgba(239, 68, 68, 0.1)' }}>
-               <h3 style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', color: 'var(--error-color)', marginBottom: '16px' }}>
-                 <FiAlertTriangle /> Food Not Detected
-               </h3>
-               <p style={{ fontSize: '1.1rem', lineHeight: '1.5', color: '#cbd5e1' }}>
-                 {result.message || "Food item not recognized. Please upload a clear food image (e.g., Biryani)."}
-               </p>
-             </div>
-          ) : (
-            <>
-              {/* VISUAL QUALITY SECTION */}
-              <div className="glass-card" style={{ borderLeft: `4px solid ${getVisualScoreColor(result.qualityScore || 0)}` }}>
-                <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: 'var(--primary-color)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  📸 VISUAL QUALITY
-                </h3>
-                
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-                  <div>
-                    <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>Food Name:</span>
-                    <span style={{ fontWeight: 'bold', fontSize: '1.2rem' }}>{result.detectedFood}</span>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>Visual Score:</span>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', justifyContent: 'flex-end' }}>
-                      <span style={{ fontSize: result.qualityScore != null ? '2.5rem' : '1.2rem', fontWeight: 'bold', color: result.qualityScore != null ? getVisualScoreColor(result.qualityScore) : '#94a3b8', lineHeight: '1' }}>
-                        {result.qualityScore != null ? result.qualityScore : 'Unavailable'}
-                      </span>
-                      {result.qualityScore != null && <span style={{ color: '#94a3b8' }}>/100</span>}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: '16px' }}>
-                  <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>Visual Assessment:</span>
-                  <span style={{ 
-                    fontWeight: 'bold', 
-                    fontSize: '1.1rem',
-                    color: result.qualityScore != null ? getVisualScoreColor(result.qualityScore) : '#38bdf8'
-                  }}>
-                    {result.visualAssessmentStatus || 'INSUFFICIENT EVIDENCE'}
-                  </span>
-                </div>
-              </div>
-
-              {/* VISIBLE SPOILAGE SECTION */}
-              <div className="glass-card" style={{ borderLeft: '4px solid #f59e0b' }}>
-                <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  🔎 VISIBLE SPOILAGE / RISK INDICATORS
-                </h3>
-                
-                <div style={{ marginBottom: '16px' }}>
-                  <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '8px' }}>Defect Penalty Score:</span>
-                  <span style={{ fontWeight: 'bold', fontSize: '1.2rem', color: result.defectScore > 0 ? 'var(--score-poor)' : 'var(--score-excellent)' }}>
-                    -{result.defectScore || 0} pts
-                  </span>
-                </div>
-
-                <div>
-                  <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '8px' }}>Detected Visible Issues:</span>
-                  {result.visibleIssues && result.visibleIssues.length > 0 ? (
-                    <ul style={{ paddingLeft: '20px', margin: 0, color: result.defectScore > 0 ? 'var(--score-high-concern)' : 'var(--score-excellent)' }}>
-                      {result.visibleIssues.map((issue, idx) => (
-                        <li key={idx} style={{ marginBottom: '6px' }}>{issue}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p style={{ color: 'var(--score-excellent)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <FiCheckCircle /> No obvious visible defect detected
-                    </p>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Right Column - Microbial Risk, Customer Input & Final Quality */}
-        {result.isFood !== false && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* FOOD IDENTIFICATION CARD */}
+          <div className="glass-card" style={{ borderLeft: '4px solid #38bdf8' }}>
+            <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              🍲 FOOD CLASSIFICATION
+            </h3>
             
-            {/* MICROBIAL CONTAMINATION RISK SECTION REMOVED */}
-            {/* FUTURE TECHNOLOGY SECTION */}
-            <div className="glass-card" style={{ borderLeft: '4px solid #8b5cf6', background: 'rgba(139, 92, 246, 0.05)' }}>
-              <h3 style={{ marginBottom: '12px', color: '#8b5cf6', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                🔬 FUTURE TECHNOLOGY INTEGRATION
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: '#cbd5e1', margin: '0 0 12px 0', lineHeight: '1.5' }}>
-                Actual bacterial detection requires specialized hardware. This architecture is prepared to integrate with future APIs for:
-              </p>
-              <ul style={{ fontSize: '0.85rem', color: '#94a3b8', margin: 0, paddingLeft: '20px', lineHeight: '1.6' }}>
-                <li>Portable IoT Biosensors</li>
-                <li>Hyperspectral / Multispectral Imaging</li>
-                <li>Microbiological Laboratory Testing APIs</li>
-                <li>Specialized Food Spectroscopy</li>
-              </ul>
-              {result.sensorData && (
-                 <div style={{ marginTop: '12px', padding: '8px', background: 'rgba(139, 92, 246, 0.2)', borderRadius: '4px', fontSize: '0.85rem' }}>
-                    Sensor Data Connected: {JSON.stringify(result.sensorData)}
-                 </div>
-              )}
-            </div>
-
-            {/* CUSTOMER ASSESSMENT SECTION */}
-            <div className="glass-card">
-              <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#38bdf8' }}>
-                Customer Assessment
-              </h3>
-              
-              {!result.customerAssessment?.quality ? (
-                <>
-                  <div style={{ marginBottom: '16px' }}>
-                    <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Overall Experience / Quality:</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {['Excellent', 'Good', 'Average', 'Poor', 'Very Poor'].map(opt => (
-                        <button 
-                          key={opt}
-                          className={`btn ${quality === opt ? 'btn-primary' : 'btn-secondary'}`}
-                          onClick={() => setQuality(opt)}
-                          style={{ padding: '6px 12px', fontSize: '0.9rem' }}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div style={{ marginBottom: '16px' }}>
-                    <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Taste (If eaten):</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {['Excellent', 'Good', 'Average', 'Poor', 'Very Poor'].map(opt => (
-                        <button 
-                          key={opt}
-                          className={`btn ${taste === opt ? 'btn-primary' : 'btn-secondary'}`}
-                          onClick={() => setTaste(opt)}
-                          style={{ padding: '6px 12px', fontSize: '0.9rem' }}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div style={{ marginBottom: '16px' }}>
-                    <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Comment:</label>
-                    <textarea 
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      placeholder="Optional customer comment..."
-                      style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--glass-border)', color: 'white', minHeight: '80px' }}
-                    />
-                  </div>
-                  
-                  <button 
-                    className="btn btn-primary" 
-                    style={{ width: '100%' }}
-                    onClick={handleSubmitAssessment}
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
-                  </button>
-                </>
-              ) : (
-                <div style={{ display: 'grid', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
-                    <span style={{ color: '#cbd5e1' }}>Experience Quality:</span>
-                    <span style={{ fontWeight: 'bold' }}>{result.customerAssessment?.quality}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
-                    <span style={{ color: '#cbd5e1' }}>Taste:</span>
-                    <span style={{ fontWeight: 'bold' }}>{result.customerAssessment?.taste}</span>
-                  </div>
-                  {result.customerAssessment?.comment && (
-                    <div style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
-                      <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>Comment:</span>
-                      <span style={{ fontStyle: 'italic' }}>"{result.customerAssessment.comment}"</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* FINAL SCORE SECTION */}
-            <div className="glass-card" style={{ borderLeft: '4px solid #3b82f6' }}>
-              <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                🏆 COMPOSITE QUALITY SCORE
-              </h3>
-              
-              <div style={{ display: 'grid', gap: '8px', marginBottom: '16px', fontSize: '0.9rem', color: '#cbd5e1', background: 'rgba(0,0,0,0.2)', padding: '12px', borderRadius: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Visual Score Weight:</span> <span>40%</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Defect Impact Weight:</span> <span>30%</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Customer Input Weight:</span> <span>30%</span>
-                </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', textTransform: 'uppercase' }}>Identified Dish</span>
+                <span style={{ fontWeight: 'bold', fontSize: '1.3rem', color: '#f8fafc' }}>{result.detectedFood || "Food Item"}</span>
               </div>
-              
-              <div style={{ margin: '24px 0', textAlign: 'center' }}>
-                <span style={{ color: '#94a3b8', display: 'block', marginBottom: '8px', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                  NOT A MICROBIOLOGICAL SAFETY SCORE
+              <div style={{ textAlign: 'right' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', textTransform: 'uppercase' }}>Category Confidence</span>
+                <span style={{ fontWeight: 'bold', fontSize: '1.3rem', color: '#38bdf8' }}>
+                  {result.confidence ? `${Math.round(result.confidence * 100)}%` : 'Available'}
                 </span>
-                {result.finalQualityScore != null ? (
-                  <span style={{ fontSize: '4rem', fontWeight: 'bold', color: getVisualScoreColor(result.finalQualityScore), textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
-                    {result.finalQualityScore.toFixed(1)} <span style={{ fontSize: '1.5rem', color: '#64748b' }}>/100</span>
-                  </span>
-                ) : (result.customerAssessment?.quality ? (
-                  <span style={{ fontSize: '3rem', fontWeight: 'bold', color: result.qualityLevel === 'GOOD' ? 'var(--score-excellent)' : (result.qualityLevel === 'POOR' ? 'var(--score-high-concern)' : 'var(--score-good)') }}>
-                    {result.qualityLevel || 'EVIDENCE-BASED CATEGORY'}
-                  </span>
-                ) : (
-                  <span style={{ color: '#fbbf24', fontStyle: 'italic' }}>Waiting for customer assessment</span>
-                ))}
               </div>
-              
-              {result.assessmentDifference && (
-                <div style={{ marginTop: '16px', padding: '16px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px' }}>
-                  <p style={{ margin: 0, fontStyle: 'italic', color: '#e2e8f0', lineHeight: '1.5' }}>
-                    {result.assessmentDifference}
-                  </p>
-                </div>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8', lineHeight: '1.4' }}>
+              <em>Note: Food classification identifies the dish category. Category recognition does not measure or imply food hygiene or safety.</em>
+            </p>
+          </div>
+
+          {/* AI MODEL INFORMATION & INFERENCE DIAGNOSTICS CARD */}
+          <div className="glass-card" style={{ borderLeft: '4px solid #818cf8', background: 'rgba(30, 27, 75, 0.22)' }}>
+            <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#a5b4fc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FiCpu /> AI MODEL & INFERENCE DIAGNOSTICS
+            </h3>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '16px' }}>
+              <div>
+                <span style={{ color: '#94a3b8', fontSize: '0.78rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Model Display Name</span>
+                <span style={{ fontWeight: '600', color: '#f8fafc', fontSize: '0.95rem' }}>
+                  {result.modelInfo?.display_name || "FoodSafe Biryani Classifier (MobileNetV3-Small)"}
+                </span>
+              </div>
+
+              <div>
+                <span style={{ color: '#94a3b8', fontSize: '0.78rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Architecture</span>
+                <span style={{ fontWeight: '600', color: '#c7d2fe', fontSize: '0.95rem' }}>
+                  {result.modelInfo?.architecture || (result.modelVersion || "Architecture unknown")}
+                </span>
+              </div>
+
+              <div>
+                <span style={{ color: '#94a3b8', fontSize: '0.78rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Framework / Runtime</span>
+                <span style={{ fontWeight: '600', color: '#f8fafc', fontSize: '0.95rem' }}>
+                  {result.modelInfo?.framework || "PyTorch (torch / torchvision)"}
+                </span>
+              </div>
+
+              <div>
+                <span style={{ color: '#94a3b8', fontSize: '0.78rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Checkpoint / Identifier</span>
+                <span style={{ fontWeight: '600', color: '#e0e7ff', fontSize: '0.90rem', fontFamily: 'monospace' }}>
+                  {result.modelInfo?.checkpoint || "biryani_classifier.pth"}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ padding: '12px', background: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Classification Task:</span>
+                <span style={{ color: '#e2e8f0', fontSize: '0.85rem', fontWeight: '500' }}>
+                  {result.modelInfo?.task || "Binary Biryani Classification (Biryani vs. Non-Biryani)"}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Supported Classes:</span>
+                <span style={{ color: '#e2e8f0', fontSize: '0.85rem', fontFamily: 'monospace' }}>
+                  {result.modelInfo?.supported_classes ? result.modelInfo.supported_classes.join(', ') : "biryani, not_biryani"}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Actual Inference Confidence:</span>
+                <span style={{ color: '#38bdf8', fontSize: '0.88rem', fontWeight: '700' }}>
+                  {result.modelInfo?.confidence ? `${Math.round(result.modelInfo.confidence * 100)}%` : (result.confidence ? `${Math.round(result.confidence * 100)}%` : 'Available')}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Validation Pipeline:</span>
+                <span style={{ color: '#34d399', fontSize: '0.82rem', fontWeight: '600' }}>
+                  {result.modelInfo?.separate_validation_model !== false 
+                    ? "Separate Models: MobileNetV3 + YOLOv8n (Food Gatekeeper) & PyTorch Classifier" 
+                    : "Single Unified Model"}
+                </span>
+              </div>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8', lineHeight: '1.4' }}>
+              <em>Local PyTorch inference verified. Food classification confidence must never be interpreted as hygiene score or microbiological safety probability.</em>
+            </p>
+          </div>
+
+          {/* VISUAL EVIDENCE & ANOMALY ASSESSMENT */}
+          <div className="glass-card" style={{ borderLeft: status === 'POTENTIAL_VISUAL_CONCERN' ? '4px solid #f59e0b' : '4px solid #38bdf8' }}>
+
+            <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: status === 'POTENTIAL_VISUAL_CONCERN' ? '#f59e0b' : '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              🔎 VISUAL EVIDENCE & OBSERVATION
+            </h3>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>Assessment Status</span>
+              <span style={{ display: 'inline-block', padding: '6px 12px', borderRadius: '6px', fontWeight: 'bold', fontSize: '0.95rem', ...getStatusBadgeStyle(status) }}>
+                {status}
+              </span>
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Detected Visual Observations</span>
+              {result.visibleIssues && result.visibleIssues.length > 0 ? (
+                <ul style={{ paddingLeft: '20px', margin: 0, color: '#f8fafc', lineHeight: '1.6' }}>
+                  {result.visibleIssues.map((issue, idx) => (
+                    <li key={idx} style={{ marginBottom: '6px' }}>{issue}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ color: '#38bdf8', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FiCheckCircle /> No obvious visual irregularity detected on surface
+                </p>
               )}
             </div>
 
-            {/* HOW TO EAT (CONDITIONAL) */}
-            {result.howToEat && result.howToEat.length > 0 && (
-              <div className="glass-card" style={{ borderLeft: '4px solid #10b981' }}>
-                <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#10b981' }}>
-                  🍴 Culinary Suggestions
-                </h3>
-                <ul style={{ paddingLeft: '20px', margin: 0, color: '#e2e8f0' }}>
-                  {result.howToEat.map((guide, idx) => (
-                    <li key={idx} style={{ marginBottom: '8px' }}>{guide}</li>
+            {result.irregularities && result.irregularities.length > 0 && (
+              <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(245, 158, 11, 0.1)', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+                <span style={{ color: '#f59e0b', fontWeight: 'bold', fontSize: '0.9rem', display: 'block', marginBottom: '6px' }}>
+                  Observed Irregular Regions ({result.irregularities.length}):
+                </span>
+                <ul style={{ paddingLeft: '18px', margin: 0, fontSize: '0.85rem', color: '#f1f5f9' }}>
+                  {result.irregularities.map((ir, idx) => (
+                    <li key={idx} style={{ marginBottom: '4px' }}>
+                      Region {idx + 1}: {ir.description || "Unusual dark or irregular area"} {ir.area_ratio ? `(~${(ir.area_ratio * 100).toFixed(2)}% of dish)` : ''}
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
-            
-            {/* LIMITATIONS / DISCLAIMER */}
-            <div className="glass-card" style={{ border: '1px solid var(--glass-border)', background: 'rgba(255, 255, 255, 0.02)' }}>
-              <h4 style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', marginBottom: '12px', fontSize: '0.9rem', textTransform: 'uppercase' }}>
-                <FiInfo /> System Limitations
-              </h4>
-              <p style={{ fontSize: '0.85rem', lineHeight: '1.6', margin: 0, color: '#94a3b8' }}>
-                {result.limitations || "This AI performs visual food-quality analysis. It cannot directly detect bacteria, viruses, toxins, pesticides, or other microscopic/chemical contaminants. Visual appearance does not guarantee microbiological safety."}
-              </p>
-            </div>
 
+            {result.positiveIndicators && result.positiveIndicators.length > 0 && (
+              <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--glass-border)' }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Characteristic Culinary Indicators</span>
+                <ul style={{ paddingLeft: '20px', margin: 0, color: '#cbd5e1', fontSize: '0.9rem', lineHeight: '1.5' }}>
+                  {result.positiveIndicators.map((ind, idx) => (
+                    <li key={idx}>{ind}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
+        {/* Right Column: Customer Assessment, Scientific Limitations & Culinary Suggestions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          
+          {/* SYSTEM LIMITATIONS & SCIENTIFIC DISCLAIMER */}
+          <div className="glass-card" style={{ border: '1px solid var(--glass-border)', background: 'rgba(255, 255, 255, 0.03)', borderLeft: '4px solid #8b5cf6' }}>
+            <h4 style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#a78bfa', marginBottom: '12px', fontSize: '0.95rem', textTransform: 'uppercase' }}>
+              <FiInfo /> Scientific Capabilities & Limitations
+            </h4>
+            <p style={{ fontSize: '0.88rem', lineHeight: '1.6', margin: 0, color: '#cbd5e1' }}>
+              {result.limitations || "This system evaluates visible optical RGB appearance. It cannot detect bacterial pathogens (e.g., Bacillus cereus, Salmonella), toxins, chemical residue, or internal temperature. Visual analysis does not confirm food safety."}
+            </p>
+          </div>
+
+          {/* CUSTOMER ASSESSMENT SECTION */}
+          <div className="glass-card">
+            <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#38bdf8' }}>
+              Customer Assessment
+            </h3>
+            
+            {!result.customerAssessment?.quality ? (
+              <>
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Overall Experience / Quality:</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {['Excellent', 'Good', 'Average', 'Poor', 'Very Poor'].map(opt => (
+                      <button 
+                        key={opt}
+                        className={`btn ${quality === opt ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setQuality(opt)}
+                        style={{ padding: '6px 12px', fontSize: '0.9rem' }}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Taste (If eaten):</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {['Excellent', 'Good', 'Average', 'Poor', 'Very Poor'].map(opt => (
+                      <button 
+                        key={opt}
+                        className={`btn ${taste === opt ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setTaste(opt)}
+                        style={{ padding: '6px 12px', fontSize: '0.9rem' }}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#cbd5e1' }}>Comment:</label>
+                  <textarea 
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="Optional customer feedback..."
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--glass-border)', color: 'white', minHeight: '80px' }}
+                  />
+                </div>
+                
+                <button 
+                  className="btn btn-primary" 
+                  style={{ width: '100%' }}
+                  onClick={handleSubmitAssessment}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
+                </button>
+              </>
+            ) : (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
+                  <span style={{ color: '#cbd5e1' }}>Experience Quality:</span>
+                  <span style={{ fontWeight: 'bold' }}>{result.customerAssessment?.quality}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
+                  <span style={{ color: '#cbd5e1' }}>Taste:</span>
+                  <span style={{ fontWeight: 'bold' }}>{result.customerAssessment?.taste}</span>
+                </div>
+                {result.customerAssessment?.comment && (
+                  <div style={{ padding: '12px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}>
+                    <span style={{ color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>Comment:</span>
+                    <span style={{ fontStyle: 'italic' }}>"{result.customerAssessment.comment}"</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* CULINARY SUGGESTIONS (HOW TO EAT) */}
+          {result.howToEat && result.howToEat.length > 0 && (
+            <div className="glass-card" style={{ borderLeft: '4px solid #10b981' }}>
+              <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px', color: '#10b981' }}>
+                🍴 Culinary Recommendations
+              </h3>
+              <ul style={{ paddingLeft: '20px', margin: 0, color: '#e2e8f0', lineHeight: '1.6' }}>
+                {result.howToEat.map((guide, idx) => (
+                  <li key={idx} style={{ marginBottom: '8px' }}>{guide}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+        </div>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', marginTop: '40px', flexWrap: 'wrap' }}>

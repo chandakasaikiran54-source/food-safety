@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiTrash2, FiSearch } from 'react-icons/fi';
-import api from '../utils/api';
+import api, { resolveAssetUrl } from '../utils/api';
 
 const History = () => {
   const [scans, setScans] = useState([]);
@@ -92,7 +92,7 @@ const History = () => {
               
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: '250px' }}>
                 <div style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
-                  <img src={`http://localhost:5000${scan.image}`} alt={scan.detectedFood} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={resolveAssetUrl(scan.image)} alt={scan.detectedFood} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
                 <div>
                   <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{scan.isFood === false ? 'Invalid Image' : scan.detectedFood}</h4>

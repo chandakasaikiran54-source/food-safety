@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: foodsafe-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt && cd frontend && npm ci && npm run build
+    startCommand: gunicorn --chdir ai-service --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT web_app:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: BIRYANI_TFLITE_PATH
+        value: biryani_classifier/biryani_classifier.tflite
+      - key: BIRYANI_METADATA_PATH
+        value: biryani_classifier/metadata.json

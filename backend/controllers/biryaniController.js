@@ -51,7 +51,7 @@ exports.classifyBiryani = async (req, res, next) => {
                 console.error(`[Biryani Controller] AI Service unreachable:`, error.message);
                 return res.status(503).json({
                     success: false,
-                    message: 'Biryani Classification AI Service is currently unavailable. Please verify ai-service is running on port 8000.'
+                    message: 'Biryani classification AI service is currently unavailable.'
                 });
             }
         }

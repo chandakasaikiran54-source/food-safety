@@ -1,0 +1,503 @@
+{
+  "hardware_and_runtime": {
+    "adapter_name": "Intel(R) Graphics",
+    "device_id": "0x7d41",
+    "total_memory_mb": 8041,
+    "input_device": "xpu:0",
+    "trainable_param_name": "kernel",
+    "trainable_param_device": "xpu:0",
+    "gradient_device": "xpu:0",
+    "single_batch_loss": 0.7043451070785522,
+    "max_param_update_delta": 0.000999990850687027
+  },
+  "dataset_splits": {
+    "train": {
+      "biryani": 142,
+      "other_food": 2356,
+      "total": 2498
+    },
+    "val": {
+      "biryani": 35,
+      "other_food": 590,
+      "total": 625
+    },
+    "test": {
+      "biryani": 46,
+      "other_food": 915,
+      "total": 961
+    }
+  },
+  "deduplication": {
+    "official_test_total": 961,
+    "official_test_unique_pixel_hashes": 919,
+    "official_test_internal_duplicates": 42,
+    "removed_from_train_matching_test": {
+      "biryani": 1,
+      "other_food": 290
+    },
+    "removed_from_train_internal_duplicates": {
+      "biryani": 5,
+      "other_food": 390
+    },
+    "cross_class_label_conflicts_in_duplicates": 0,
+    "train_val_overlap_after_split": 0,
+    "train_test_overlap_after_split": 0,
+    "val_test_overlap_after_split": 0
+  },
+  "class_weights": {
+    "0": 0.5301358234295416,
+    "1": 8.795774647887324
+  },
+  "training_info": {
+    "batch_size": 16,
+    "stage1_best_val_pr_auc": 0.959154,
+    "stage1_best_epoch": 12,
+    "stage2_best_val_pr_auc": 0.983738,
+    "stage2_best_epoch": 10,
+    "best_val_pr_auc": 0.983738
+  },
+  "training_history": [
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 1,
+      "train_loss": 0.413501,
+      "val_loss": 0.122351,
+      "val_pr_auc": 0.813787,
+      "val_roc_auc": 0.968184,
+      "val_f1_at_05": 0.724638,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 2,
+      "train_loss": 0.202966,
+      "val_loss": 0.113771,
+      "val_pr_auc": 0.886408,
+      "val_roc_auc": 0.986295,
+      "val_f1_at_05": 0.722892,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 3,
+      "train_loss": 0.145248,
+      "val_loss": 0.108193,
+      "val_pr_auc": 0.917495,
+      "val_roc_auc": 0.99109,
+      "val_f1_at_05": 0.719101,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 4,
+      "train_loss": 0.120708,
+      "val_loss": 0.119988,
+      "val_pr_auc": 0.926508,
+      "val_roc_auc": 0.9923,
+      "val_f1_at_05": 0.659794,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 5,
+      "train_loss": 0.117319,
+      "val_loss": 0.099773,
+      "val_pr_auc": 0.936355,
+      "val_roc_auc": 0.993462,
+      "val_f1_at_05": 0.711111,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 6,
+      "train_loss": 0.103143,
+      "val_loss": 0.072477,
+      "val_pr_auc": 0.93874,
+      "val_roc_auc": 0.993995,
+      "val_f1_at_05": 0.8,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 7,
+      "train_loss": 0.086052,
+      "val_loss": 0.05568,
+      "val_pr_auc": 0.945277,
+      "val_roc_auc": 0.994383,
+      "val_f1_at_05": 0.876712,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 8,
+      "train_loss": 0.081053,
+      "val_loss": 0.076122,
+      "val_pr_auc": 0.948006,
+      "val_roc_auc": 0.994915,
+      "val_f1_at_05": 0.780488,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 9,
+      "train_loss": 0.078481,
+      "val_loss": 0.066491,
+      "val_pr_auc": 0.953597,
+      "val_roc_auc": 0.995835,
+      "val_f1_at_05": 0.810127,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 10,
+      "train_loss": 0.092401,
+      "val_loss": 0.047257,
+      "val_pr_auc": 0.956881,
+      "val_roc_auc": 0.996077,
+      "val_f1_at_05": 0.876712,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 11,
+      "train_loss": 0.064752,
+      "val_loss": 0.050006,
+      "val_pr_auc": 0.957055,
+      "val_roc_auc": 0.996465,
+      "val_f1_at_05": 0.864865,
+      "saved_best": true
+    },
+    {
+      "stage": "stage1_frozen_head",
+      "epoch": 12,
+      "train_loss": 0.061716,
+      "val_loss": 0.052713,
+      "val_pr_auc": 0.959154,
+      "val_roc_auc": 0.996755,
+      "val_f1_at_05": 0.864865,
+      "saved_best": true
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 1,
+      "train_loss": 0.163618,
+      "val_loss": 0.050006,
+      "val_pr_auc": 0.928934,
+      "val_roc_auc": 0.991477,
+      "val_f1_at_05": 0.873239,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 2,
+      "train_loss": 0.089728,
+      "val_loss": 0.041642,
+      "val_pr_auc": 0.937024,
+      "val_roc_auc": 0.99385,
+      "val_f1_at_05": 0.882353,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 3,
+      "train_loss": 0.136513,
+      "val_loss": 0.055236,
+      "val_pr_auc": 0.92349,
+      "val_roc_auc": 0.990896,
+      "val_f1_at_05": 0.736842,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 4,
+      "train_loss": 0.061396,
+      "val_loss": 0.268611,
+      "val_pr_auc": 0.949671,
+      "val_roc_auc": 0.995254,
+      "val_f1_at_05": 0.518519,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 5,
+      "train_loss": 0.051748,
+      "val_loss": 0.030667,
+      "val_pr_auc": 0.967337,
+      "val_roc_auc": 0.997385,
+      "val_f1_at_05": 0.90411,
+      "saved_best": true
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 6,
+      "train_loss": 0.034218,
+      "val_loss": 0.034329,
+      "val_pr_auc": 0.953289,
+      "val_roc_auc": 0.995884,
+      "val_f1_at_05": 0.885714,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 7,
+      "train_loss": 0.047075,
+      "val_loss": 0.056256,
+      "val_pr_auc": 0.973225,
+      "val_roc_auc": 0.997191,
+      "val_f1_at_05": 0.835443,
+      "saved_best": true
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 8,
+      "train_loss": 0.012264,
+      "val_loss": 0.047128,
+      "val_pr_auc": 0.97248,
+      "val_roc_auc": 0.997627,
+      "val_f1_at_05": 0.846154,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 9,
+      "train_loss": 0.042861,
+      "val_loss": 0.039554,
+      "val_pr_auc": 0.966667,
+      "val_roc_auc": 0.997724,
+      "val_f1_at_05": 0.868421,
+      "saved_best": false
+    },
+    {
+      "stage": "stage2_finetune",
+      "epoch": 10,
+      "train_loss": 0.028672,
+      "val_loss": 0.037017,
+      "val_pr_auc": 0.983738,
+      "val_roc_auc": 0.998547,
+      "val_f1_at_05": 0.883117,
+      "saved_best": true
+    }
+  ],
+  "validation_threshold_tuning": {
+    "threshold": 0.945,
+    "val_biryani_f1": 0.9552238805970149,
+    "val_biryani_precision": 1.0,
+    "val_biryani_recall": 0.9142857142857143
+  },
+  "test_metrics": {
+    "test_samples": 961,
+    "accuracy": 0.989594,
+    "biryani_precision": 0.86,
+    "biryani_recall": 0.934783,
+    "biryani_f1": 0.895833,
+    "biryani_pr_auc": 0.980365,
+    "roc_auc": 0.998883,
+    "confusion_matrix": {
+      "labels": [
+        "other_food (0)",
+        "biryani (1)"
+      ],
+      "tn": 908,
+      "fp": 7,
+      "fn": 3,
+      "tp": 43,
+      "matrix": [
+        [
+          908,
+          7
+        ],
+        [
+          3,
+          43
+        ]
+      ]
+    }
+  },
+  "false_positives_top5": [
+    {
+      "path": "data\\test\\other_food\\test_0841_pavbhaji_0841.png",
+      "source_class": "pavbhaji",
+      "true_label": 0,
+      "pred_label": 1,
+      "prob": 0.999457
+    },
+    {
+      "path": "data\\test\\other_food\\test_0156_dal_0156.png",
+      "source_class": "dal",
+      "true_label": 0,
+      "pred_label": 1,
+      "prob": 0.998224
+    },
+    {
+      "path": "data\\test\\other_food\\test_0159_dal_0159.png",
+      "source_class": "dal",
+      "true_label": 0,
+      "pred_label": 1,
+      "prob": 0.996686
+    },
+    {
+      "path": "data\\test\\other_food\\test_0182_dal_0182.png",
+      "source_class": "dal",
+      "true_label": 0,
+      "pred_label": 1,
+      "prob": 0.989999
+    },
+    {
+      "path": "data\\test\\other_food\\test_0682_pakora_0682.png",
+      "source_class": "pakora",
+      "true_label": 0,
+      "pred_label": 1,
+      "prob": 0.971328
+    }
+  ],
+  "false_negatives_top5": [
+    {
+      "path": "data\\test\\biryani\\test_0035_biryani_0035.png",
+      "source_class": "biryani",
+      "true_label": 1,
+      "pred_label": 0,
+      "prob": 0.66375
+    },
+    {
+      "path": "data\\test\\biryani\\test_0039_biryani_0039.png",
+      "source_class": "biryani",
+      "true_label": 1,
+      "pred_label": 0,
+      "prob": 0.894637
+    },
+    {
+      "path": "data\\test\\biryani\\test_0017_biryani_0017.png",
+      "source_class": "biryani",
+      "true_label": 1,
+      "pred_label": 0,
+      "prob": 0.90716
+    }
+  ],
+  "export_verification": {
+    "max_score_difference": 4.98e-07,
+    "all_labels_agree": true,
+    "paired_predictions": [
+      {
+        "filename": "heldout_00_biryani_biryani.jpg",
+        "format": "JPG",
+        "true_name": "biryani",
+        "source_class": "biryani",
+        "keras_score": 0.999114,
+        "tflite_score": 0.999114,
+        "abs_diff": 2.3e-08,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_01_biryani_biryani.png",
+        "format": "PNG",
+        "true_name": "biryani",
+        "source_class": "biryani",
+        "keras_score": 0.999535,
+        "tflite_score": 0.999535,
+        "abs_diff": 2.74e-07,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_02_biryani_biryani.jpg",
+        "format": "JPG",
+        "true_name": "biryani",
+        "source_class": "biryani",
+        "keras_score": 0.999984,
+        "tflite_score": 0.999984,
+        "abs_diff": 2.6e-08,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_03_biryani_biryani.png",
+        "format": "PNG",
+        "true_name": "biryani",
+        "source_class": "biryani",
+        "keras_score": 0.999981,
+        "tflite_score": 0.999981,
+        "abs_diff": 1.93e-07,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_04_biryani_biryani.jpg",
+        "format": "JPG",
+        "true_name": "biryani",
+        "source_class": "biryani",
+        "keras_score": 0.99995,
+        "tflite_score": 0.99995,
+        "abs_diff": 5.13e-08,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_05_other_food_cholebhature.png",
+        "format": "PNG",
+        "true_name": "other_food",
+        "source_class": "cholebhature",
+        "keras_score": 3e-06,
+        "tflite_score": 3e-06,
+        "abs_diff": 4.98e-07,
+        "keras_label": "other_food",
+        "tflite_label": "other_food",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_06_other_food_dabeli.jpg",
+        "format": "JPG",
+        "true_name": "other_food",
+        "source_class": "dabeli",
+        "keras_score": 2.8e-05,
+        "tflite_score": 2.8e-05,
+        "abs_diff": 2.39e-07,
+        "keras_label": "other_food",
+        "tflite_label": "other_food",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_07_other_food_dal.png",
+        "format": "PNG",
+        "true_name": "other_food",
+        "source_class": "dal",
+        "keras_score": 0.998224,
+        "tflite_score": 0.998224,
+        "abs_diff": 1.59e-07,
+        "keras_label": "biryani",
+        "tflite_label": "biryani",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_08_other_food_dhokla.jpg",
+        "format": "JPG",
+        "true_name": "other_food",
+        "source_class": "dhokla",
+        "keras_score": 0.101257,
+        "tflite_score": 0.101257,
+        "abs_diff": 1.53e-07,
+        "keras_label": "other_food",
+        "tflite_label": "other_food",
+        "labels_agree": true
+      },
+      {
+        "filename": "heldout_09_other_food_dosa.png",
+        "format": "PNG",
+        "true_name": "other_food",
+        "source_class": "dosa",
+        "keras_score": 0.004719,
+        "tflite_score": 0.004719,
+        "abs_diff": 4.02e-07,
+        "keras_label": "other_food",
+        "tflite_label": "other_food",
+        "labels_agree": true
+      }
+    ]
+  },
+  "total_pipeline_seconds": 1117.68
+}

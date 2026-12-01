@@ -1,0 +1,40 @@
+{
+  "model_name": "FoodSafe AI Biryani Classifier",
+  "task": "Binary Dish Recognition (Biryani vs Other Food)",
+  "architecture": "MobileNetV2 (ImageNet weights, binary sigmoid head)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "input_dtype": "float32",
+  "input_range": [
+    -1.0,
+    1.0
+  ],
+  "preprocessing": "Resize RGB image to 224x224 (bilinear) and apply keras.applications.mobilenet_v2.preprocess_input: (pixel_float32 / 127.5) - 1.0",
+  "label_mapping": {
+    "other_food": 0,
+    "biryani": 1
+  },
+  "id_to_label": {
+    "0": "other_food",
+    "1": "biryani"
+  },
+  "decision_threshold": 0.945,
+  "dataset": "bharat-raghunathan/indian-foods-dataset",
+  "biryani_source_class_id": 0,
+  "biryani_source_class_name": "biryani",
+  "training_device": "xpu:0 (Intel(R) Graphics, device_id=0x7d41)",
+  "training_framework": "Keras 3.15.1 (PyTorch 2.15.0+xpu XPU backend)",
+  "export_route": "Keras (.keras) -> TensorFlow backend -> tf.lite.TFLiteConverter.from_keras_model -> .tflite",
+  "native_checkpoint": "biryani_classifier.keras",
+  "tflite_model": "biryani_classifier.tflite",
+  "tflite_size_bytes": 8918188
+}

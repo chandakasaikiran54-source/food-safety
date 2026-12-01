@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import api from '../utils/api';
+import api, { resolveAssetUrl } from '../utils/api';
 import { FiCheckCircle, FiXCircle, FiAlertTriangle, FiInfo } from 'react-icons/fi';
 
 const MicrobialResult = () => {
@@ -88,7 +88,7 @@ const MicrobialResult = () => {
                 <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
                     <div style={{ flex: '1 1 300px' }}>
                         <h4 style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>MICROSCOPIC IMAGE</h4>
-                        <img src={`http://localhost:5000${result.microscopicImage}`} alt="Microscopic View" style={{ width: '100%', borderRadius: '8px', border: '1px solid var(--glass-border)' }} />
+                        <img src={resolveAssetUrl(result.microscopicImage)} alt="Microscopic View" style={{ width: '100%', borderRadius: '8px', border: '1px solid var(--glass-border)' }} />
                     </div>
                     
                     <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '16px' }}>

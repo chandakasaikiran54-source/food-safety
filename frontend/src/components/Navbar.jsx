@@ -45,6 +45,7 @@ const Navbar = () => {
           </>
         ) : (
           <>
+            <Link to="/food-identification" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Biryani Identifier</Link>
             <Link to="/login" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Login</Link>
             <Link to="/register" className="btn btn-primary" onClick={() => setMobileMenuOpen(false)}>Register</Link>
           </>
