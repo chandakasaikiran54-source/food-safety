@@ -27,7 +27,11 @@ const Register = () => {
         setError('Registration failed');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      if (!err.response) {
+        setError('Database is temporarily unavailable. Please try again.');
+      } else {
+        setError(err.response?.data?.message || 'Registration failed');
+      }
     }
   };
 

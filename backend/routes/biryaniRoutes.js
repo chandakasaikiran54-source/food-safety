@@ -2,11 +2,15 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 const { classifyBiryani } = require('../controllers/biryaniController');
+
+const uploadDir = path.join(__dirname, '..', 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        cb(null, 'uploads/');
+        cb(null, uploadDir);
     },
     filename: function (req, file, cb) {
         cb(null, `biryani-${Date.now()}-${file.originalname}`);
@@ -43,7 +47,8 @@ const uploadMiddleware = (req, res, next) => {
     });
 };
 
-// Biryani Classification Endpoint (Phase 25)
+// Biryani Classification / Prediction Endpoints
+router.post('/predict', uploadMiddleware, classifyBiryani);
 router.post('/classify', uploadMiddleware, classifyBiryani);
 router.post('/', uploadMiddleware, classifyBiryani);
 

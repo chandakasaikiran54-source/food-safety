@@ -4,63 +4,71 @@ const fs = require('fs');
 const FormData = require('form-data');
 
 /**
- * Controller for Biryani Regional Classification & Quality Analysis
- * Bridges Express backend to Python Computer Vision service (Phase 25)
+ * Controller for Biryani vs Other Food TFLite classification.
+ * Proxies uploaded image to the Python TFLite inference service.
  */
-exports.classifyBiryani = async (req, res, next) => {
+exports.classifyBiryani = async (req, res) => {
+    const cleanupUploadedFile = () => {
+        if (req.file && req.file.path) {
+            fs.unlink(req.file.path, () => {});
+        }
+    };
+
     try {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                message: 'Please upload an image of Biryani for regional classification.'
+                message: 'Please upload a valid JPG, PNG, or WEBP food image.'
             });
         }
 
-        const absolutePath = path.join(__dirname, '..', req.file.path);
-        const aiServiceBase = process.env.AI_SERVICE_URL
-            ? process.env.AI_SERVICE_URL.replace(/\/analyze$/, '')
-            : 'http://127.0.0.1:8000';
+        const absolutePath = path.resolve(req.file.path);
+        const aiServiceBase = (process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000')
+            .replace(/\/analyze$/, '')
+            .replace(/\/+$/, '');
 
-        const targetUrl = `${aiServiceBase}/api/biryani/classify`;
+        const targetUrl = `${aiServiceBase}/api/biryani/predict`;
         console.log(`[Biryani Controller] Calling AI classification service at: ${targetUrl}`);
 
         const formData = new FormData();
-        formData.append('image', fs.createReadStream(absolutePath));
-        formData.append('filename', req.file.filename);
+        formData.append('image', fs.createReadStream(absolutePath), req.file.originalname);
+        formData.append('filename', req.file.originalname);
 
+        const isLoopbackAi = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(aiServiceBase);
         try {
             const response = await axios.post(targetUrl, formData, {
                 headers: formData.getHeaders(),
-                timeout: 30000 // 30s timeout for CV processing & Grad-CAM
+                timeout: 30000,
+                ...(isLoopbackAi ? { proxy: false } : {}),
             });
 
+            cleanupUploadedFile();
             return res.status(200).json({
                 success: true,
-                uploadedImage: `/uploads/${req.file.filename}`,
                 ...response.data
             });
         } catch (error) {
+            cleanupUploadedFile();
             if (error.response) {
                 console.error(`[Biryani Controller] AI Service returned error: ${error.response.status}`, error.response.data);
                 return res.status(error.response.status).json({
                     success: false,
-                    uploadedImage: `/uploads/${req.file.filename}`,
                     ...error.response.data
                 });
-            } else {
-                console.error(`[Biryani Controller] AI Service unreachable:`, error.message);
-                return res.status(503).json({
-                    success: false,
-                    message: 'Biryani classification AI service is currently unavailable.'
-                });
             }
+            console.error('[Biryani Controller] AI Service unreachable:', error.message);
+            return res.status(503).json({
+                success: false,
+                status: 'SERVICE_UNAVAILABLE',
+                message: 'Biryani classification AI service is currently unavailable.'
+            });
         }
     } catch (err) {
+        cleanupUploadedFile();
         console.error('[Biryani Controller] Internal Error:', err);
         return res.status(500).json({
             success: false,
-            message: 'Internal server error while processing Biryani classification.',
-            error: err.message
+            message: 'Internal server error while processing Biryani classification.'
         });
     }
 };
