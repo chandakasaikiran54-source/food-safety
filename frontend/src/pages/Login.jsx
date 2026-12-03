@@ -1,17 +1,23 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError('');
+    setSubmitting(true);
     try {
       const success = await login(email, password);
       if (success) {
@@ -20,11 +26,10 @@ const Login = () => {
         setError('Invalid credentials');
       }
     } catch (err) {
-      if (!err.response) {
-        setError('Database is temporarily unavailable. Please try again.');
-      } else {
-        setError(err.response?.data?.message || 'Login failed');
-      }
+      setError(getAuthErrorMessage(err, 'Login failed'));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -54,7 +59,9 @@ const Login = () => {
               required 
             />
           </div>
-          <button type="submit" className="btn btn-primary w-full mt-4">Login</button>
+          <button type="submit" className="btn btn-primary w-full mt-4" disabled={submitting}>
+            {submitting ? 'Signing in...' : 'Login'}
+          </button>
         </form>
         <p className="text-center mt-4 text-sm">
           Don't have an account? <Link to="/register" style={{ color: 'var(--primary-color)' }}>Register</Link>

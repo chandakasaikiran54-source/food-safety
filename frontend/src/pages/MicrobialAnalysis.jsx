@@ -11,6 +11,7 @@ const MicrobialAnalysis = () => {
     
     const navigate = useNavigate();
     const inputRef = useRef(null);
+    const submittingRef = useRef(false);
 
     const handleUpload = (e) => {
         const file = e.target.files[0];
@@ -35,11 +36,13 @@ const MicrobialAnalysis = () => {
     };
 
     const handleAnalyze = async () => {
+        if (loading || submittingRef.current) return;
         if (!imageFile) {
             setError('A microscopic image is required for this analysis.');
             return;
         }
 
+        submittingRef.current = true;
         setLoading(true);
         setError('');
 
@@ -48,11 +51,15 @@ const MicrobialAnalysis = () => {
 
         try {
             const res = await api.post('/microbial/analyze', formData);
-            if (res.data.success) {
+            if (res.data?.success && res.data?.data?._id) {
                 navigate(`/microbial-result/${res.data.data._id}`);
+            } else {
+                setError(res.data?.message || 'Unable to complete microbial analysis.');
             }
         } catch (err) {
             setError(err.response?.data?.message || 'Error analyzing microscopic image. Please try again.');
+        } finally {
+            submittingRef.current = false;
             setLoading(false);
         }
     };

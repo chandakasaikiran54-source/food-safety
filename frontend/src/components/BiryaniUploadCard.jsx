@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { FiUpload, FiRefreshCw, FiCheckCircle, FiAlertCircle, FiCpu, FiInfo } from 'react-icons/fi';
 import api from '../utils/api';
 
@@ -20,6 +20,15 @@ const BiryaniUploadCard = ({ compact = false }) => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -30,6 +39,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
       setImagePreview(null);
       setResult(null);
       setError('Selected file is empty. Please upload a valid JPG, PNG, or WEBP food photo.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -38,6 +48,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
       setImagePreview(null);
       setResult(null);
       setError('Image size exceeds the 10 MB limit.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -46,6 +57,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
       setImagePreview(null);
       setResult(null);
       setError('Invalid file format. Please upload a JPG, PNG, or WEBP food image.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -57,11 +69,13 @@ const BiryaniUploadCard = ({ compact = false }) => {
 
   const handleIdentify = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
     if (!selectedFile) {
       setError('Please select or capture a food photo first.');
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     setError('');
     setResult(null);
@@ -89,6 +103,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
         setError('Unable to reach the classification service. Please try again.');
       }
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -219,7 +234,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={loading || !selectedFile}
+            disabled={loading}
             data-testid="predict-submit-btn"
             style={{
               minWidth: '185px',

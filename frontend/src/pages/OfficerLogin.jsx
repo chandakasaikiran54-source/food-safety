@@ -1,18 +1,24 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { FiShield } from 'react-icons/fi';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 const OfficerLogin = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const { login, logout } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError('');
+    setSubmitting(true);
     try {
       const user = await login(email, password);
       if (user) {
@@ -27,11 +33,10 @@ const OfficerLogin = () => {
         setError('Invalid credentials');
       }
     } catch (err) {
-      if (!err.response) {
-        setError('Database is temporarily unavailable. Please try again.');
-      } else {
-        setError(err.response?.data?.message || 'Login failed');
-      }
+      setError(getAuthErrorMessage(err, 'Login failed'));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -66,7 +71,9 @@ const OfficerLogin = () => {
               required 
             />
           </div>
-          <button type="submit" className="btn btn-secondary w-full mt-4" style={{ borderColor: 'var(--accent-color)', color: 'var(--accent-color)' }}>Access Secure Portal</button>
+          <button type="submit" className="btn btn-secondary w-full mt-4" disabled={submitting} style={{ borderColor: 'var(--accent-color)', color: 'var(--accent-color)' }}>
+            {submitting ? 'Signing in...' : 'Access Secure Portal'}
+          </button>
         </form>
         <p className="text-center mt-6 text-sm">
           <Link to="/login" style={{ color: '#cbd5e1' }}>&larr; Return to User Login</Link>

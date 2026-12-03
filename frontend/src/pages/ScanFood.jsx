@@ -13,6 +13,7 @@ const ScanFood = () => {
   const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const submittingRef = useRef(false);
   const navigate = useNavigate();
 
   const startCamera = async () => {
@@ -95,14 +96,20 @@ const ScanFood = () => {
     const selectedFile = e.target.files[0];
     if (selectedFile) {
       if (!selectedFile.type.startsWith('image/')) {
+        setFile(null);
+        setImagePreview(null);
         setError('Invalid file type. Please upload a valid image file.');
         return;
       }
       if (selectedFile.size === 0) {
+        setFile(null);
+        setImagePreview(null);
         setError('Invalid image file. The file is empty.');
         return;
       }
       if (selectedFile.size > 10 * 1024 * 1024) {
+        setFile(null);
+        setImagePreview(null);
         setError('Image is too large. Please upload an image smaller than 10MB.');
         return;
       }
@@ -119,13 +126,14 @@ const ScanFood = () => {
   };
 
   const handleAnalyze = async () => {
-    if (!file) return;
+    if (!file || loading || submittingRef.current) return;
     
     if (!file.type.startsWith('image/') || file.size === 0) {
       setError('Invalid image. Please capture or upload a valid image.');
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     setError('');
 
@@ -134,11 +142,15 @@ const ScanFood = () => {
 
     try {
       const res = await api.post('/scans/analyze', formData);
-      if (res.data.success) {
+      if (res.data?.success && res.data?.data?._id) {
         navigate(`/result/${res.data.data._id}`);
+      } else {
+        setError(res.data?.message || 'Unable to complete food scan analysis.');
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Error analyzing image. Please try again.');
+    } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };

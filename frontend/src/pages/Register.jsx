@@ -1,6 +1,7 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 const Register = () => {
   const [name, setName] = useState('');
@@ -8,17 +9,22 @@ const Register = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const { register } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError('');
 
     if (password !== confirmPassword) {
       return setError('Passwords do not match');
     }
 
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       const success = await register(name, email, password);
       if (success) {
@@ -27,11 +33,10 @@ const Register = () => {
         setError('Registration failed');
       }
     } catch (err) {
-      if (!err.response) {
-        setError('Database is temporarily unavailable. Please try again.');
-      } else {
-        setError(err.response?.data?.message || 'Registration failed');
-      }
+      setError(getAuthErrorMessage(err, 'Registration failed'));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -81,7 +86,9 @@ const Register = () => {
               required 
             />
           </div>
-          <button type="submit" className="btn btn-primary w-full mt-4">Register</button>
+          <button type="submit" className="btn btn-primary w-full mt-4" disabled={submitting}>
+            {submitting ? 'Creating account...' : 'Register'}
+          </button>
         </form>
         <p className="text-center mt-4 text-sm">
           Already have an account? <Link to="/login" style={{ color: 'var(--primary-color)' }}>Login</Link>

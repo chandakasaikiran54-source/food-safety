@@ -94,6 +94,8 @@ class BiryaniTFLiteService:
         self.channel_order: str = "RGB"
         self.input_dtype: np.dtype = np.dtype(np.float32)
         self.input_range: tuple[float, float] = (-1.0, 1.0)
+        self._input_scale: float = 2.0 / 255.0
+        self._input_offset: float = -1.0
         self.decision_threshold: float = 0.5
         self.id_to_label: dict[str, str] = {"0": "other_food", "1": "biryani"}
 
@@ -137,6 +139,8 @@ class BiryaniTFLiteService:
             if not isinstance(input_range, list) or len(input_range) != 2:
                 raise ValueError(f"Invalid input_range in metadata.json: {input_range}")
             self.input_range = (float(input_range[0]), float(input_range[1]))
+            self._input_scale = (self.input_range[1] - self.input_range[0]) / 255.0
+            self._input_offset = self.input_range[0]
 
             self.decision_threshold = float(meta["decision_threshold"])
             if not (0.0 <= self.decision_threshold <= 1.0):
@@ -175,6 +179,11 @@ class BiryaniTFLiteService:
                 raise ValueError(
                     f"TFLite input dtype {actual_dtype} does not match metadata {self.input_dtype}"
                 )
+
+            # Warm up XNNPACK kernels at startup so the first user request matches repeat latency
+            warmup_tensor = np.zeros(actual_shape, dtype=actual_dtype)
+            interpreter.set_tensor(input_details[0]["index"], warmup_tensor)
+            interpreter.invoke()
 
             self.metadata = meta
             self.interpreter = interpreter
@@ -236,19 +245,25 @@ class BiryaniTFLiteService:
 
         try:
             with Image.open(io.BytesIO(image_bytes)) as raw_img:
+                # Use libjpeg DCT downscaling on oversized mobile camera JPEGs to avoid large decode RAM spikes
+                if raw_img.format == "JPEG" and max(raw_img.size) >= 1024:
+                    draft_box = (max(self.image_size[0] * 2, 512), max(self.image_size[1] * 2, 512))
+                    raw_img.draft("RGB", draft_box)
                 raw_img.load()
                 rgb_img = _normalize_to_rgb(raw_img)
                 resized = rgb_img.resize(self.image_size, Image.Resampling.BILINEAR)
-                arr = np.asarray(resized, dtype=np.float32)
+                arr = np.array(resized, dtype=np.float32, copy=True)
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             raise ValueError(
                 "Invalid or unreadable image file. Please upload a valid JPG, PNG, or WEBP food photo."
             ) from exc
 
-        low, high = self.input_range
-        # Map [0.0, 255.0] linearly into metadata input_range ([-1.0, 1.0] for MobileNetV2)
-        scaled = (arr / 255.0) * (high - low) + low
-        return np.expand_dims(scaled.astype(self.input_dtype), axis=0)
+        # Map [0.0, 255.0] in-place into metadata input_range ([-1.0, 1.0] for MobileNetV2)
+        arr *= self._input_scale
+        arr += self._input_offset
+        if self.input_dtype != np.float32:
+            arr = arr.astype(self.input_dtype, copy=False)
+        return np.expand_dims(arr, axis=0)
 
     def predict_bytes(self, image_bytes: bytes, filename: str | None = None) -> dict[str, Any]:
         if not self.is_ready():

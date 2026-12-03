@@ -22,7 +22,14 @@ exports.classifyBiryani = async (req, res) => {
             });
         }
 
-        const absolutePath = path.resolve(req.file.path);
+        if (req.file.size === 0 || (req.file.buffer && req.file.buffer.length === 0)) {
+            cleanupUploadedFile();
+            return res.status(400).json({
+                success: false,
+                message: 'Selected file is empty. Please upload a valid JPG, PNG, or WEBP food photo.'
+            });
+        }
+
         const aiServiceBase = (process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000')
             .replace(/\/analyze$/, '')
             .replace(/\/+$/, '');
@@ -31,8 +38,16 @@ exports.classifyBiryani = async (req, res) => {
         console.log(`[Biryani Controller] Calling AI classification service at: ${targetUrl}`);
 
         const formData = new FormData();
-        formData.append('image', fs.createReadStream(absolutePath), req.file.originalname);
-        formData.append('filename', req.file.originalname);
+        if (req.file.buffer) {
+            formData.append('image', req.file.buffer, {
+                filename: req.file.originalname || 'upload.jpg',
+                contentType: req.file.mimetype || 'image/jpeg',
+            });
+        } else {
+            const absolutePath = path.resolve(req.file.path);
+            formData.append('image', fs.createReadStream(absolutePath), req.file.originalname);
+        }
+        formData.append('filename', req.file.originalname || 'upload.jpg');
 
         const isLoopbackAi = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(aiServiceBase);
         try {

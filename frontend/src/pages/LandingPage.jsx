@@ -21,7 +21,7 @@ const LandingPage = () => {
 
       <section className="glass-card mb-8" style={{ maxWidth: '760px', margin: '0 auto 32px', textAlign: 'center' }}>
         <h3 style={{ marginBottom: '16px', color: '#cbd5e1' }}>Inspector &amp; Full Platform Access</h3>
-        <div className="flex justify-center gap-4 flex-wrap" style={{ justifyContent: 'center' }}>
+        <div className="flex justify-center gap-4 flex-wrap" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link to="/login" className="btn btn-primary" style={{ gap: '8px' }}>
             <FiCamera /> User Login
           </Link>
