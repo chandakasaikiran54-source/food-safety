@@ -1,0 +1,266 @@
+"""Regression tests verifying /api/auth/login reaches Express auth instead of falling back to 404."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+import requests
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+BACKEND_NODE_MODULES = (REPO_ROOT / "backend" / "node_modules").resolve()
+HELDOUT_BIRYANI = REPO_ROOT / "biryani_classifier" / "heldout_samples" / "heldout_00_biryani_biryani.jpg"
+
+PRELOAD_TEMPLATE = r"""
+const fs = require('fs');
+const path = require('path');
+const mongoose = require(path.join(fs.realpathSync.native(__BACKEND_MODULES__), 'mongoose'));
+
+const users = new Map();
+async function mockConnect() {
+  mongoose.connection._readyState = 1;
+  Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
+  mongoose.connection.emit('connected');
+  return this;
+}
+mongoose.Mongoose.prototype.connect = mockConnect;
+mongoose.connect = mockConnect;
+
+const origModel = mongoose.model.bind(mongoose);
+mongoose.model = function patchedModel(name, schema, collection, options) {
+  const model = origModel(name, schema, collection, options);
+  if (name === 'User' && schema) {
+    model.findOne = async (q = {}) => {
+      for (const u of users.values()) {
+        if (q.email !== undefined && u.email === q.email) return u;
+        if (q.officerId !== undefined && u.officerId === q.officerId) return u;
+      }
+      return null;
+    };
+    model.create = async (data) => {
+      const doc = new model(data);
+      await doc.validate();
+      const pres = schema.s?.hooks?._pres?.get('save') || [];
+      for (const hook of pres) await hook.fn.call(doc);
+      users.set(String(doc._id), doc);
+      return doc;
+    };
+    model.findById = (id) => ({
+      select: async (proj) => {
+        const u = users.get(String(id));
+        if (!u) return null;
+        const obj = u.toObject();
+        if (String(proj || '').includes('-password')) delete obj.password;
+        return obj;
+      },
+    });
+  } else if (name === 'VerifiedOfficer' && schema) {
+    model.findOne = async () => ({ officerId: 'FDA-HYD-001', verificationStatus: 'VERIFIED' });
+  } else if (name === 'Scan' && schema) {
+    model.find = () => ({ sort: async () => [] });
+  }
+  return model;
+};
+"""
+
+
+def wait_until_ready(session: requests.Session, url: str, check_fn, timeout_s: float = 25.0):
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            resp = session.get(url, timeout=2)
+            if resp.status_code == 200 and check_fn(resp.json()):
+                return resp.json()
+        except Exception:
+            pass
+        time.sleep(0.25)
+    raise TimeoutError(f"Service at {url} did not become ready within {timeout_s}s")
+
+
+class ProductionAuthRouteRegressionTests(unittest.TestCase):
+    """Ensure production entry points route /api/auth/* to Express auth rather than 404 fallback."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmpdir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.preload_file = Path(cls._tmpdir.name) / "mongo_preload.js"
+        cls.preload_file.write_text(
+            PRELOAD_TEMPLATE.replace("__BACKEND_MODULES__", json.dumps(str(BACKEND_NODE_MODULES))),
+            encoding="utf-8",
+        )
+        cls.session = requests.Session()
+        cls.session.trust_env = False
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.session.close()
+        cls._tmpdir.cleanup()
+
+    def _run_auth_flow(self, base_url: str, check_biryani: bool = True):
+        login_page = self.session.get(f"{base_url}/login", timeout=10)
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn('<div id="root"></div>', login_page.text)
+
+        email = "regtest@foodsafe.local"
+        password = "RegressionPassword123!"
+
+        reg = self.session.post(
+            f"{base_url}/api/auth/register",
+            json={"name": "Regression Tester", "email": email, "password": password},
+            timeout=10,
+        )
+        self.assertNotEqual(reg.status_code, 404, f"Register hit fallback 404: {reg.text}")
+        self.assertEqual(reg.status_code, 201, reg.text)
+
+        bad_login = self.session.post(
+            f"{base_url}/api/auth/login",
+            json={"email": email, "password": "WrongPassword!"},
+            timeout=10,
+        )
+        self.assertNotEqual(bad_login.status_code, 404, f"Login hit fallback 404: {bad_login.text}")
+        self.assertNotIn("not available in this deployment", bad_login.text)
+        self.assertEqual(bad_login.status_code, 401, bad_login.text)
+        self.assertEqual(bad_login.json().get("message"), "Invalid credentials")
+
+        good_login = self.session.post(
+            f"{base_url}/api/auth/login",
+            json={"email": email, "password": password},
+            timeout=10,
+        )
+        self.assertEqual(good_login.status_code, 200, good_login.text)
+        token = good_login.json()["data"]["token"]
+        self.assertTrue(token)
+
+        profile = self.session.get(
+            f"{base_url}/api/auth/profile",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+        self.assertEqual(profile.status_code, 200, profile.text)
+        self.assertEqual(profile.json()["data"]["email"], email)
+
+        no_auth = self.session.get(f"{base_url}/api/auth/profile", timeout=10)
+        self.assertEqual(no_auth.status_code, 401)
+
+        if check_biryani and HELDOUT_BIRYANI.is_file():
+            with open(HELDOUT_BIRYANI, "rb") as fh:
+                pred = self.session.post(
+                    f"{base_url}/api/biryani/predict",
+                    files={"image": (HELDOUT_BIRYANI.name, fh, "image/jpeg")},
+                    timeout=15,
+                )
+            self.assertEqual(pred.status_code, 200, pred.text)
+            self.assertEqual(pred.json().get("prediction"), "Biryani")
+
+    def test_start_server_entry_point_auth_and_session(self):
+        env = os.environ.copy()
+        env["PORT"] = "8092"
+        env["AI_SERVICE_PORT"] = "8093"
+        env["NODE_ENV"] = "production"
+        env["MONGO_URI"] = "mongodb://127.0.0.1:27017/regtest"
+        env["JWT_SECRET"] = "regression_test_jwt_secret"
+        env["NODE_OPTIONS"] = f"--require {self.preload_file.as_posix()}"
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(REPO_ROOT / "start_server.py")],
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            wait_until_ready(
+                self.session,
+                "http://127.0.0.1:8092/api/health",
+                lambda d: d.get("database") == "connected" and d.get("model_loaded") is True,
+            )
+            self._run_auth_flow("http://127.0.0.1:8092")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    def test_start_server_db_disconnected_never_returns_404(self):
+        env = os.environ.copy()
+        env["PORT"] = "8094"
+        env["AI_SERVICE_PORT"] = "8095"
+        env["NODE_ENV"] = "production"
+        env["MONGO_URI"] = ""
+        env["JWT_SECRET"] = "regression_test_jwt_secret"
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(REPO_ROOT / "start_server.py")],
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            wait_until_ready(
+                self.session,
+                "http://127.0.0.1:8094/api/health",
+                lambda d: d.get("server") == "running" and d.get("model_loaded") is True,
+            )
+            resp = self.session.post(
+                "http://127.0.0.1:8094/api/auth/login",
+                json={"email": "x@example.com", "password": "secret"},
+                timeout=5,
+            )
+            self.assertNotEqual(resp.status_code, 404)
+            self.assertEqual(resp.status_code, 503)
+            self.assertEqual(resp.json().get("status"), "DATABASE_UNAVAILABLE")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    def test_web_app_direct_gunicorn_fallback_bridge(self):
+        env = os.environ.copy()
+        env["HOST"] = "127.0.0.1"
+        env["PORT"] = "8096"
+        env["EXPRESS_INTERNAL_PORT"] = "5097"
+        env["NODE_ENV"] = "production"
+        env["MONGO_URI"] = "mongodb://127.0.0.1:27017/regtest"
+        env["JWT_SECRET"] = "regression_test_jwt_secret"
+        env["NODE_OPTIONS"] = f"--require {self.preload_file.as_posix()}"
+        env.pop("FOODSAFE_MANAGED_BY_LAUNCHER", None)
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(REPO_ROOT / "ai-service" / "web_app.py")],
+            cwd=str(REPO_ROOT / "ai-service"),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            wait_until_ready(
+                self.session,
+                "http://127.0.0.1:8096/api/health",
+                lambda d: d.get("model_loaded") is True,
+            )
+            # Wait briefly for background Express bridge startup
+            deadline = time.time() + 15.0
+            while time.time() < deadline:
+                db_r = self.session.get("http://127.0.0.1:8096/api/health/db", timeout=3)
+                if db_r.status_code == 200:
+                    break
+                time.sleep(0.25)
+            self._run_auth_flow("http://127.0.0.1:8096")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

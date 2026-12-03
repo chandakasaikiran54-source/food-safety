@@ -39,6 +39,7 @@ def build_ai_command(ai_port: str) -> tuple[list[str], dict[str, str]]:
     env = os.environ.copy()
     env["PORT"] = ai_port
     env["HOST"] = "127.0.0.1"
+    env["FOODSAFE_MANAGED_BY_LAUNCHER"] = "1"
     env.setdefault(
         "BIRYANI_TFLITE_PATH",
         str(REPO_ROOT / "biryani_classifier" / "biryani_classifier.tflite"),
