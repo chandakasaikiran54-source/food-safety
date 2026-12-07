@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import ScanFood from './pages/ScanFood';
 import Result from './pages/Result';
@@ -48,6 +49,8 @@ const AppContent = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/officer-login" element={<OfficerLogin />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ForgotPassword />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/inspector-dashboard" element={<ProtectedRoute allowedRoles={['officer', 'admin']}><InspectorDashboard /></ProtectedRoute>} />
             <Route path="/scan" element={<ProtectedRoute><ScanFood /></ProtectedRoute>} />

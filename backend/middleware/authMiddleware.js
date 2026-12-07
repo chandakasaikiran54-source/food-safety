@@ -7,10 +7,11 @@ const protect = async (req, res, next) => {
 
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
         try {
-            if (!process.env.JWT_SECRET) {
-                return res.status(500).json({
+            if (!process.env.JWT_SECRET || !String(process.env.JWT_SECRET).trim()) {
+                return res.status(503).json({
                     success: false,
-                    message: 'Server authentication configuration error.',
+                    status: 'AUTH_CONFIG_UNAVAILABLE',
+                    message: 'Server authentication configuration error: JWT_SECRET is not set.',
                 });
             }
 

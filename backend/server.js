@@ -40,12 +40,36 @@ const sanitizeDbMessage = (msg) => {
   return String(msg).replace(/mongodb(\+srv)?:\/\/[^\s@]+@/gi, 'mongodb$1://<redacted>@');
 };
 
+const getAuthConfigStatus = () => ({
+  auth_configured: Boolean(process.env.JWT_SECRET && String(process.env.JWT_SECRET).trim()),
+});
+
+const resolveMongoOptions = (mongoUri) => {
+  const options = { serverSelectionTimeoutMS: 10000 };
+  if (process.env.MONGO_DB_NAME && String(process.env.MONGO_DB_NAME).trim()) {
+    options.dbName = String(process.env.MONGO_DB_NAME).trim();
+    return options;
+  }
+  try {
+    const parsed = new URL(mongoUri);
+    const dbPath = (parsed.pathname || '').replace(/^\/+|\/+$/g, '');
+    if (!dbPath) {
+      options.dbName = 'foodsafe-ai';
+    }
+  } catch {
+    // Preserve URI defaults if custom string format cannot be parsed via URL.
+  }
+  return options;
+};
+
 // Health Endpoints
 app.get('/api/health/db', (_req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;
   res.status(isDbConnected ? 200 : 503).json({
     success: isDbConnected,
     database: isDbConnected ? 'connected' : 'disconnected',
+    db_name: isDbConnected ? mongoose.connection.name : null,
+    ...getAuthConfigStatus(),
     detail: isDbConnected ? null : (lastDbError || 'MongoDB is not connected'),
   });
 });
@@ -79,7 +103,9 @@ app.get('/api/health', async (_req, res) => {
     server: 'running',
     database: isDbConnected ? 'connected' : 'disconnected',
     db_ready: isDbConnected,
+    db_name: isDbConnected ? mongoose.connection.name : null,
     db_error: isDbConnected ? null : lastDbError,
+    ...getAuthConfigStatus(),
     model_loaded: aiReady,
     ai_service: aiHealth,
   });
@@ -162,9 +188,9 @@ const connectMongoWithRetry = async () => {
   }
 
   try {
-    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 });
+    await mongoose.connect(mongoUri, resolveMongoOptions(mongoUri));
     lastDbError = null;
-    console.log("MongoDB connected successfully");
+    console.log(`MongoDB connected successfully (database: ${mongoose.connection.name})`);
     await seedMockOfficer();
   } catch (err) {
     lastDbError = sanitizeDbMessage(`${err.name}: ${err.message}`);
@@ -189,5 +215,8 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`);
+  if (!process.env.JWT_SECRET || !String(process.env.JWT_SECRET).trim()) {
+    console.error('Authentication configuration error: JWT_SECRET environment variable is not set.');
+  }
   connectMongoWithRetry();
 });

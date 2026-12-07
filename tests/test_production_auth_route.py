@@ -36,8 +36,13 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
   if (name === 'User' && schema) {
     model.findOne = async (q = {}) => {
       for (const u of users.values()) {
-        if (q.email !== undefined && u.email === q.email) return u;
-        if (q.officerId !== undefined && u.officerId === q.officerId) return u;
+        if (q.email !== undefined && u.email !== q.email) continue;
+        if (q.officerId !== undefined && u.officerId !== q.officerId) continue;
+        if (q.resetPasswordTokenHash !== undefined && u.resetPasswordTokenHash !== q.resetPasswordTokenHash) continue;
+        if (q.resetPasswordExpires && q.resetPasswordExpires.$gt) {
+          if (!u.resetPasswordExpires || u.resetPasswordExpires <= q.resetPasswordExpires.$gt) continue;
+        }
+        return u;
       }
       return null;
     };
@@ -46,18 +51,47 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
       await doc.validate();
       const pres = schema.s?.hooks?._pres?.get('save') || [];
       for (const hook of pres) await hook.fn.call(doc);
+      doc.save = async () => {
+        await doc.validate();
+        const hooks = schema.s?.hooks?._pres?.get('save') || [];
+        for (const hook of hooks) await hook.fn.call(doc);
+        users.set(String(doc._id), doc);
+        return doc;
+      };
       users.set(String(doc._id), doc);
       return doc;
     };
-    model.findById = (id) => ({
-      select: async (proj) => {
+    model.updateOne = async (filter = {}, update = {}) => {
+      const u = await model.findOne(filter);
+      if (!u) return { matchedCount: 0, modifiedCount: 0 };
+      if (update.$set) Object.assign(u, update.$set);
+      return { matchedCount: 1, modifiedCount: 1 };
+    };
+    model.deleteOne = async (filter = {}) => {
+      for (const [k, u] of users.entries()) {
+        if (filter._id !== undefined && String(u._id) === String(filter._id)) {
+          users.delete(k);
+          return { deletedCount: 1 };
+        }
+      }
+      return { deletedCount: 0 };
+    };
+    model.findById = (id) => {
+      const resolveUser = async (proj = '') => {
         const u = users.get(String(id));
         if (!u) return null;
-        const obj = u.toObject();
-        if (String(proj || '').includes('-password')) delete obj.password;
-        return obj;
-      },
-    });
+        if (String(proj || '').includes('-password')) {
+          const obj = u.toObject();
+          delete obj.password;
+          return obj;
+        }
+        return u;
+      };
+      return {
+        select: (proj) => resolveUser(proj),
+        then: (onFulfilled, onRejected) => resolveUser('').then(onFulfilled, onRejected),
+      };
+    };
   } else if (name === 'VerifiedOfficer' && schema) {
     model.findOne = async () => ({ officerId: 'FDA-HYD-001', verificationStatus: 'VERIFIED' });
   } else if (name === 'Scan' && schema) {
@@ -115,6 +149,16 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
         )
         self.assertNotEqual(reg.status_code, 404, f"Register hit fallback 404: {reg.text}")
         self.assertEqual(reg.status_code, 201, reg.text)
+        self.assertTrue(reg.json().get("success"))
+        self.assertTrue(reg.json()["data"].get("token"))
+
+        dup = self.session.post(
+            f"{base_url}/api/auth/register",
+            json={"name": "Duplicate Tester", "email": email.upper(), "password": password},
+            timeout=10,
+        )
+        self.assertEqual(dup.status_code, 400, dup.text)
+        self.assertEqual(dup.json().get("message"), "Email already exists")
 
         bad_login = self.session.post(
             f"{base_url}/api/auth/login",
@@ -128,7 +172,7 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
 
         good_login = self.session.post(
             f"{base_url}/api/auth/login",
-            json={"email": email, "password": password},
+            json={"email": f"  {email.upper()}  ", "password": password},
             timeout=10,
         )
         self.assertEqual(good_login.status_code, 200, good_login.text)
@@ -146,6 +190,45 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
         no_auth = self.session.get(f"{base_url}/api/auth/profile", timeout=10)
         self.assertEqual(no_auth.status_code, 401)
 
+        forgot = self.session.post(
+            f"{base_url}/api/auth/forgot-password",
+            json={"email": email},
+            timeout=10,
+        )
+        self.assertEqual(forgot.status_code, 200, forgot.text)
+        self.assertNotIn("token\"", forgot.text.lower())
+
+        bad_reset = self.session.post(
+            f"{base_url}/api/auth/reset-password",
+            json={"token": "invalid-recovery-token", "password": "NewPassword456!"},
+            timeout=10,
+        )
+        self.assertEqual(bad_reset.status_code, 400, bad_reset.text)
+
+        new_pw = "RotatedPassword456!"
+        chg = self.session.post(
+            f"{base_url}/api/auth/change-password",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"currentPassword": password, "newPassword": new_pw},
+            timeout=10,
+        )
+        self.assertEqual(chg.status_code, 200, chg.text)
+        self.assertTrue(chg.json()["data"].get("token"))
+
+        old_login = self.session.post(
+            f"{base_url}/api/auth/login",
+            json={"email": email, "password": password},
+            timeout=10,
+        )
+        self.assertEqual(old_login.status_code, 401)
+
+        rotated_login = self.session.post(
+            f"{base_url}/api/auth/login",
+            json={"email": email, "password": new_pw},
+            timeout=10,
+        )
+        self.assertEqual(rotated_login.status_code, 200, rotated_login.text)
+
         if check_biryani and HELDOUT_BIRYANI.is_file():
             with open(HELDOUT_BIRYANI, "rb") as fh:
                 pred = self.session.post(
@@ -155,6 +238,53 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
                 )
             self.assertEqual(pred.status_code, 200, pred.text)
             self.assertEqual(pred.json().get("prediction"), "Biryani")
+
+    def test_missing_jwt_secret_fails_before_saving_partial_user(self):
+        env = os.environ.copy()
+        env["PORT"] = "8098"
+        env["AI_SERVICE_PORT"] = "8099"
+        env["NODE_ENV"] = "production"
+        env["MONGO_URI"] = "mongodb://127.0.0.1:27017/foodsafe-ai"
+        env["JWT_SECRET"] = ""
+        env["NODE_OPTIONS"] = f"--require {self.preload_file.as_posix()}"
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(REPO_ROOT / "start_server.py")],
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            health = wait_until_ready(
+                self.session,
+                "http://127.0.0.1:8098/api/health",
+                lambda d: d.get("database") == "connected" and d.get("model_loaded") is True,
+            )
+            self.assertFalse(health.get("auth_configured"))
+
+            reg = self.session.post(
+                "http://127.0.0.1:8098/api/auth/register",
+                json={"name": "No Secret", "email": "partial@example.com", "password": "Password123!"},
+                timeout=10,
+            )
+            self.assertEqual(reg.status_code, 503, reg.text)
+            self.assertEqual(reg.json().get("status"), "AUTH_CONFIG_UNAVAILABLE")
+
+            # Must remain 503 AUTH_CONFIG_UNAVAILABLE on repeat (must NOT save partial user as duplicate)
+            reg2 = self.session.post(
+                "http://127.0.0.1:8098/api/auth/register",
+                json={"name": "No Secret", "email": "partial@example.com", "password": "Password123!"},
+                timeout=10,
+            )
+            self.assertEqual(reg2.status_code, 503, reg2.text)
+            self.assertNotIn("Email already exists", reg2.text)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
     def test_start_server_entry_point_auth_and_session(self):
         env = os.environ.copy()

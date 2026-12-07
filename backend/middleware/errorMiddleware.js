@@ -1,5 +1,5 @@
 const errorHandler = (err, req, res, next) => {
-    let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+    let statusCode = res.statusCode >= 200 && res.statusCode < 300 ? 500 : res.statusCode;
     let message = err.message;
     let errorCode = 'SERVER_ERROR';
 

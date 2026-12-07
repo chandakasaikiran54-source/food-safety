@@ -30,6 +30,14 @@ const userSchema = new mongoose.Schema(
         officerId: {
             type: String,
             trim: true
+        },
+        resetPasswordTokenHash: {
+            type: String,
+            select: false
+        },
+        resetPasswordExpires: {
+            type: Date,
+            select: false
         }
     },
     {
@@ -37,9 +45,12 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-// Hash password before saving
+// Hash password before saving without double-hashing existing bcrypt digests
 userSchema.pre('save', async function () {
-    if (!this.isModified('password')) {
+    if (!this.isModified('password') || !this.password) {
+        return;
+    }
+    if (/^\$2[aby]\$\d{2}\$.{53}$/.test(this.password)) {
         return;
     }
 

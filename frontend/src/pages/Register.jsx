@@ -9,6 +9,7 @@ const Register = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const { register } = useContext(AuthContext);
@@ -18,6 +19,7 @@ const Register = () => {
     e.preventDefault();
     if (submittingRef.current) return;
     setError('');
+    setDuplicateEmail(false);
 
     if (password !== confirmPassword) {
       return setError('Passwords do not match');
@@ -26,14 +28,19 @@ const Register = () => {
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const success = await register(name, email, password);
-      if (success) {
+      const result = await register(name, email, password);
+      if (result?.authenticated) {
         navigate('/dashboard');
       } else {
-        setError('Registration failed');
+        navigate('/login', {
+          state: { successMessage: result?.message || 'Account created. Please log in.' },
+        });
       }
     } catch (err) {
-      setError(getAuthErrorMessage(err, 'Registration failed'));
+      const code = err?.response?.data?.code;
+      const msg = getAuthErrorMessage(err, 'Registration failed');
+      setDuplicateEmail(code === 'EMAIL_EXISTS' || /email already exists/i.test(msg));
+      setError(msg);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -44,7 +51,18 @@ const Register = () => {
     <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
       <div className="glass-card" style={{ width: '100%', maxWidth: '400px' }}>
         <h2 className="text-center mb-4">Register</h2>
-        {error && <div className="text-error mb-4 text-center">{error}</div>}
+        {error && (
+          <div className="text-error mb-4 text-center">
+            <div>{error}</div>
+            {duplicateEmail && (
+              <div className="text-sm" style={{ marginTop: '6px', color: '#cbd5e1' }}>
+                <Link to="/login" style={{ color: 'var(--primary-color)', textDecoration: 'underline' }}>Log in</Link>
+                {' or '}
+                <Link to="/forgot-password" style={{ color: 'var(--primary-color)', textDecoration: 'underline' }}>recover password</Link>
+              </div>
+            )}
+          </div>
+        )}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label>Full Name</label>

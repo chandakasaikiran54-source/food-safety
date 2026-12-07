@@ -1,5 +1,5 @@
 import React, { useState, useContext, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { getAuthErrorMessage } from '../utils/authErrors';
 
@@ -11,6 +11,8 @@ const Login = () => {
   const submittingRef = useRef(false);
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
+  const successMessage = location.state?.successMessage || '';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -37,6 +39,11 @@ const Login = () => {
     <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
       <div className="glass-card" style={{ width: '100%', maxWidth: '400px' }}>
         <h2 className="text-center mb-4">Login</h2>
+        {successMessage && !error && (
+          <div className="mb-4 text-center" style={{ color: 'var(--secondary-color)', fontSize: '0.9rem' }}>
+            {successMessage}
+          </div>
+        )}
         {error && <div className="text-error mb-4 text-center">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -63,6 +70,9 @@ const Login = () => {
             {submitting ? 'Signing in...' : 'Login'}
           </button>
         </form>
+        <p className="text-center mt-4 text-sm">
+          <Link to="/forgot-password" style={{ color: 'var(--primary-color)' }}>Forgot password?</Link>
+        </p>
         <p className="text-center mt-4 text-sm">
           Don't have an account? <Link to="/register" style={{ color: 'var(--primary-color)' }}>Register</Link>
         </p>

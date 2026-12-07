@@ -31,22 +31,32 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
-    if (res.data.success) {
+    if (res.data?.success && res.data?.data?.token) {
       localStorage.setItem('token', res.data.data.token);
       setUser(res.data.data);
       return res.data.data;
     }
-    return false;
+    const err = new Error(res.data?.message || 'Login failed');
+    err.response = { status: res.status, data: res.data };
+    throw err;
   };
 
   const register = async (name, email, password) => {
     const res = await api.post('/auth/register', { name, email, password });
-    if (res.data.success) {
-      localStorage.setItem('token', res.data.data.token);
-      setUser(res.data.data);
-      return true;
+    if (res.data?.success) {
+      if (res.data?.data?.token) {
+        localStorage.setItem('token', res.data.data.token);
+        setUser(res.data.data);
+        return { authenticated: true, user: res.data.data };
+      }
+      return {
+        authenticated: false,
+        message: res.data.message || 'Account created successfully. Please log in.',
+      };
     }
-    return false;
+    const err = new Error(res.data?.message || 'Registration failed');
+    err.response = { status: res.status, data: res.data };
+    throw err;
   };
 
   const logout = () => {
