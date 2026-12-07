@@ -37,7 +37,7 @@ const Register = () => {
         });
       }
     } catch (err) {
-      const code = err?.response?.data?.code;
+      const code = err?.response?.data?.errorCode || err?.response?.data?.code;
       const msg = getAuthErrorMessage(err, 'Registration failed');
       setDuplicateEmail(code === 'EMAIL_EXISTS' || /email already exists/i.test(msg));
       setError(msg);
@@ -52,7 +52,7 @@ const Register = () => {
       <div className="glass-card" style={{ width: '100%', maxWidth: '400px' }}>
         <h2 className="text-center mb-4">Register</h2>
         {error && (
-          <div className="text-error mb-4 text-center">
+          <div role="alert" className="text-error mb-4 text-center">
             <div>{error}</div>
             {duplicateEmail && (
               <div className="text-sm" style={{ marginTop: '6px', color: '#cbd5e1' }}>

@@ -42,6 +42,7 @@ const sanitizeDbMessage = (msg) => {
 
 const getAuthConfigStatus = () => ({
   auth_configured: Boolean(process.env.JWT_SECRET && String(process.env.JWT_SECRET).trim()),
+  users_collection: mongoose.connection?.models?.User?.collection?.collectionName || 'users',
 });
 
 const resolveMongoOptions = (mongoUri) => {

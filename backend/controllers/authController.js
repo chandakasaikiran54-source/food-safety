@@ -65,9 +65,10 @@ exports.registerUser = async (req, res, next) => {
 
         const userExists = await User.findOne({ email: normalizedEmail });
         if (userExists) {
-            return res.status(400).json({
+            return res.status(409).json({
                 success: false,
                 code: 'EMAIL_EXISTS',
+                errorCode: 'EMAIL_EXISTS',
                 message: 'Email already exists',
             });
         }
@@ -88,6 +89,7 @@ exports.registerUser = async (req, res, next) => {
 
         return res.status(201).json({
             success: true,
+            message: 'Account created successfully.',
             data: {
                 _id: user._id,
                 name: user.name,
@@ -98,9 +100,10 @@ exports.registerUser = async (req, res, next) => {
         });
     } catch (error) {
         if (error && error.code === 11000) {
-            return res.status(400).json({
+            return res.status(409).json({
                 success: false,
                 code: 'EMAIL_EXISTS',
+                errorCode: 'EMAIL_EXISTS',
                 message: 'Email already exists',
             });
         }

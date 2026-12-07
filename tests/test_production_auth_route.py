@@ -1,5 +1,6 @@
 """Regression tests verifying /api/auth/login reaches Express auth instead of falling back to 404."""
 
+import concurrent.futures
 import json
 import os
 import subprocess
@@ -51,6 +52,14 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
       await doc.validate();
       const pres = schema.s?.hooks?._pres?.get('save') || [];
       for (const hook of pres) await hook.fn.call(doc);
+      // Enforce unique email atomically at insert time (just like MongoDB's unique index)
+      for (const existing of users.values()) {
+        if (existing.email === doc.email) {
+          const dupErr = new Error('E11000 duplicate key error collection');
+          dupErr.code = 11000;
+          throw dupErr;
+        }
+      }
       doc.save = async () => {
         await doc.validate();
         const hooks = schema.s?.hooks?._pres?.get('save') || [];
@@ -157,8 +166,29 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
             json={"name": "Duplicate Tester", "email": email.upper(), "password": password},
             timeout=10,
         )
-        self.assertEqual(dup.status_code, 400, dup.text)
+        self.assertEqual(dup.status_code, 409, dup.text)
+        self.assertEqual(dup.json().get("errorCode"), "EMAIL_EXISTS")
         self.assertEqual(dup.json().get("message"), "Email already exists")
+
+        # Concurrent duplicate registration race: at most one 201, conflict returns 409 EMAIL_EXISTS
+        race_email = f"race_{int(time.time() * 1000)}_{base_url.rsplit(':', 1)[-1]}@foodsafe.local"
+        def submit_race():
+            s = requests.Session()
+            s.trust_env = False
+            try:
+                r = s.post(
+                    f"{base_url}/api/auth/register",
+                    json={"name": "Race User", "email": race_email, "password": password},
+                    timeout=10,
+                )
+                return r.status_code, r.json().get("errorCode")
+            finally:
+                s.close()
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            race_results = list(pool.map(lambda _: submit_race(), range(2)))
+        statuses = sorted(r[0] for r in race_results)
+        self.assertEqual(statuses, [201, 409], f"Unexpected concurrent race results: {race_results}")
 
         bad_login = self.session.post(
             f"{base_url}/api/auth/login",

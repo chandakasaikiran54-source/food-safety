@@ -12,9 +12,9 @@ const errorHandler = (err, req, res, next) => {
 
     // Mongoose duplicate key
     if (err.code === 11000) {
-        statusCode = 400;
-        message = 'Email already exists.';
-        errorCode = 'DUPLICATE_ERROR';
+        statusCode = 409;
+        message = 'Email already exists';
+        errorCode = 'EMAIL_EXISTS';
     }
 
     // Mongoose validation error
