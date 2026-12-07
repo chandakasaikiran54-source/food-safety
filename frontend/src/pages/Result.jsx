@@ -179,9 +179,16 @@ const Result = () => {
         {/* Left Column: Image, Food Identification, and Visual Irregularity Evidence */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          <div className="glass-card" style={{ padding: '0', overflow: 'hidden' }}>
-            <img src={resolveAssetUrl(result.image)} alt="Food Scan" style={{ width: '100%', height: '300px', objectFit: 'cover' }} />
-          </div>
+          {resolveAssetUrl(result.image) && (
+            <div className="glass-card" style={{ padding: '0', overflow: 'hidden' }}>
+              <img
+                src={resolveAssetUrl(result.image)}
+                alt="Food Scan"
+                style={{ width: '100%', height: '300px', objectFit: 'cover' }}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            </div>
+          )}
 
           {/* FOOD IDENTIFICATION CARD */}
           <div className="glass-card" style={{ borderLeft: '4px solid #38bdf8' }}>
@@ -273,7 +280,7 @@ const Result = () => {
             </div>
 
             <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8', lineHeight: '1.4' }}>
-              <em>Local PyTorch inference verified. Food classification confidence must never be interpreted as hygiene score or microbiological safety probability.</em>
+              <em>{result.modelInfo?.framework || 'Model'} inference verified. Food classification confidence must never be interpreted as hygiene score or microbiological safety probability.</em>
             </p>
           </div>
 

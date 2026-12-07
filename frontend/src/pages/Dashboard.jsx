@@ -23,6 +23,7 @@ const Dashboard = () => {
   }, []);
 
   const getScoreColor = (score) => {
+    if (typeof score !== 'number') return 'var(--primary-color)';
     if (score >= 80) return 'var(--score-excellent)';
     if (score >= 60) return 'var(--score-good)';
     if (score >= 40) return 'var(--score-poor)';
@@ -30,8 +31,9 @@ const Dashboard = () => {
   };
 
   const totalScans = scans.length;
-  const avgScore = totalScans > 0 ? (scans.reduce((acc, curr) => acc + curr.score, 0) / totalScans).toFixed(0) : 0;
-  const highConcern = scans.filter(s => s.score < 40).length;
+  const scoredScans = scans.filter(s => typeof s.score === 'number');
+  const avgScore = scoredScans.length > 0 ? (scoredScans.reduce((acc, curr) => acc + curr.score, 0) / scoredScans.length).toFixed(0) : 'N/A';
+  const highConcern = scoredScans.filter(s => s.score < 40).length;
 
   return (
     <div className="animate-fade-in" style={{ padding: '40px 5%' }}>
@@ -103,7 +105,9 @@ const Dashboard = () => {
                     <td style={{ padding: '12px 8px' }}>{scan.detectedFood}</td>
                     <td style={{ padding: '12px 8px' }}>{scan.category}</td>
                     <td style={{ padding: '12px 8px', color: getScoreColor(scan.score), fontWeight: 'bold' }}>
-                      {scan.score}/100
+                      {typeof scan.score === 'number'
+                        ? `${scan.score}/100`
+                        : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}% conf.` : 'Classified')}
                     </td>
                     <td style={{ padding: '12px 8px' }}>
                       <Link to={`/result/${scan._id}`} style={{ color: 'var(--primary-color)' }}>View</Link>

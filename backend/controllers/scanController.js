@@ -60,84 +60,185 @@ const generateHowToEatGuide = (mealItems) => {
     return { guide, suggestion };
 };
 
+const inFlightScans = new Set();
+
+const cleanupTempUpload = (file) => {
+    if (file && file.path) {
+        fs.unlink(path.resolve(file.path), () => {});
+    }
+};
+
+const classifyAiError = (error) => {
+    if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
+        return {
+            status: 504,
+            code: 'AI_TIMEOUT',
+            message: 'AI analysis timed out. Please try again with a smaller or clearer food photo.',
+        };
+    }
+
+    if (error.response) {
+        const aiStatus = error.response.status;
+        const aiMsg = error.response.data?.message;
+        if (aiStatus === 400) {
+            return {
+                status: 400,
+                code: error.response.data?.status || 'INVALID_IMAGE',
+                message: aiMsg || 'Invalid food image uploaded. Please use a valid JPG, JPEG, or PNG image.',
+            };
+        }
+        if (aiStatus === 405) {
+            return {
+                status: 502,
+                code: 'AI_METHOD_NOT_ALLOWED',
+                message: 'AI service rejected the /analyze request method (HTTP 405). Check AI route configuration.',
+            };
+        }
+        if (aiStatus === 404) {
+            return {
+                status: 502,
+                code: 'AI_ENDPOINT_NOT_FOUND',
+                message: 'AI /analyze endpoint was not found (HTTP 404). Verify AI_SERVICE_URL configuration.',
+            };
+        }
+        if (aiStatus === 503) {
+            return {
+                status: 503,
+                code: error.response.data?.status || 'AI_SERVICE_UNAVAILABLE',
+                message: aiMsg || 'AI model service is currently unavailable (HTTP 503).',
+            };
+        }
+        if (aiStatus >= 500) {
+            return {
+                status: 502,
+                code: 'AI_INTERNAL_ERROR',
+                message: aiMsg || `AI service encountered an error during analysis (HTTP ${aiStatus}).`,
+            };
+        }
+        return {
+            status: 502,
+            code: 'AI_BAD_RESPONSE',
+            message: aiMsg || `Unexpected AI service response (HTTP ${aiStatus}).`,
+        };
+    }
+
+    return {
+        status: 503,
+        code: 'AI_CONNECTION_FAILED',
+        message: 'Unable to connect to the AI analysis service. Please verify the AI service is running and try again.',
+    };
+};
+
 exports.analyzeFood = async (req, res, next) => {
+    const userKey = req.user?._id ? String(req.user._id) : 'anonymous';
+    if (inFlightScans.has(userKey)) {
+        cleanupTempUpload(req.file);
+        return res.status(429).json({
+            success: false,
+            status: 'DUPLICATE_REQUEST',
+            message: 'An image analysis request is already in progress. Please wait for it to complete.',
+        });
+    }
+
+    inFlightScans.add(userKey);
     try {
         if (!req.file) {
-            return res.status(400).json({ success: false, message: 'Please upload an image' });
+            return res.status(400).json({ success: false, message: 'Please upload a valid JPG, JPEG, or PNG image.' });
         }
 
-        const imagePath = `/uploads/${req.file.filename}`;
-        const absolutePath = path.join(__dirname, '..', req.file.path);
+        if (req.file.size === 0 || (req.file.buffer && req.file.buffer.length === 0)) {
+            cleanupTempUpload(req.file);
+            return res.status(400).json({ success: false, message: 'Uploaded image file is empty. Please choose a valid image.' });
+        }
 
-        // Call the AI Python Service
-        let aiResult = {};
         const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000/analyze';
-        
+        const isLoopbackAi = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(aiServiceUrl);
+        const uploadName = req.file.originalname || req.file.filename || 'food-upload.jpg';
+
         console.log(`[AI] Sending image to AI service: ${aiServiceUrl}`);
-        console.log(`[AI] Image path: ${absolutePath}`);
-        
+
         const formData = new FormData();
-        formData.append('image', fs.createReadStream(absolutePath));
-        formData.append('filename', req.file.filename);
-        
+        if (req.file.buffer) {
+            formData.append('image', req.file.buffer, {
+                filename: uploadName,
+                contentType: req.file.mimetype || 'image/jpeg',
+            });
+        } else {
+            const absolutePath = path.resolve(req.file.path);
+            formData.append('image', fs.createReadStream(absolutePath), uploadName);
+        }
+        formData.append('filename', uploadName);
+
+        let aiResult = {};
         try {
             const response = await axios.post(aiServiceUrl, formData, {
                 headers: formData.getHeaders(),
-                timeout: 10000 // 10s timeout
+                timeout: 25000,
+                ...(isLoopbackAi ? { proxy: false } : {}),
             });
             console.log(`[AI] AI service response: ${response.status}`);
             aiResult = response.data;
         } catch (error) {
-            if (error.response) {
-                console.error(`[AI] Connection error: API returned status ${error.response.status}`);
-                console.error(`[AI] Response status: ${error.response.status}`);
-                console.error(`[AI] Response body:`, error.response.data);
-                
-                // If the AI service returned a 400 (e.g. image quality issue), forward it to the frontend
-                if (error.response.status === 400 && error.response.data && error.response.data.message) {
-                    return res.status(400).json({ success: false, message: error.response.data.message });
-                }
-            } else if (error.request) {
-                console.error(`[AI] Connection error: No response received`);
-                console.error(`[AI] Real error:`, error.message);
-            } else {
-                console.error(`[AI] Connection error:`, error.message);
-            }
-            
-            return res.status(503).json({ success: false, message: 'AI Service unavailable. Please try again later.' });
+            cleanupTempUpload(req.file);
+            const mapped = classifyAiError(error);
+            console.error(`[AI] Request failed (${mapped.code} -> HTTP ${mapped.status}): ${error.message}`);
+            return res.status(mapped.status).json({
+                success: false,
+                status: mapped.code,
+                message: mapped.message,
+            });
         }
+
+        cleanupTempUpload(req.file);
+        const persistedImage = aiResult.thumbnail || (req.file.filename ? `/uploads/${req.file.filename}` : 'inline://analyzed-dish');
 
         // Save to Database
         let scanData = {
             userId: req.user._id,
-            image: imagePath,
-            isFood: aiResult.isFood
+            image: persistedImage,
+            isFood: aiResult.isFood !== false
         };
 
         if (aiResult.isFood === false) {
             const data = aiResult.data || {};
-            scanData.status = data.status || 'INVALID_IMAGE';
-            scanData.message = data.message || 'Food Not Detected';
+            scanData.isFood = false;
+            scanData.status = data.status || aiResult.status || 'NOT_FOOD';
+            scanData.message = data.message || aiResult.message || 'Food image not detected. Please upload a clear photo of food.';
+            scanData.visualAssessmentStatus = data.status || aiResult.status || 'NOT_FOOD';
             scanData.score = null;
+            scanData.qualityScore = null;
+            scanData.defectScore = null;
             scanData.hygieneStatus = 'NOT_APPLICABLE';
             scanData.cookingStatus = 'NOT_APPLICABLE';
             scanData.detectedFood = null;
-            scanData.confidence = 0;
+            scanData.confidence = data.confidence || 0.0;
+            scanData.hygieneConfidence = null;
+            scanData.microbialSafetyRisk = 'NOT_APPLICABLE';
+            scanData.visibleIssues = [];
+            scanData.irregularities = [];
+            scanData.modelInfo = data.model_info || aiResult.model_info || null;
+            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV3-Small';
         } else {
             const data = aiResult.data || {};
-            scanData.status = data.status || 'Analyzed';
-            scanData.detectedFood = data.foodName || 'Unknown';
+            scanData.isFood = true;
+            scanData.status = data.status || aiResult.status || 'Analyzed';
+            scanData.detectedFood = data.foodName || 'Food Item';
+            scanData.category = data.foodCategory || data.foodName || 'Food';
             scanData.confidence = data.foodConfidence || 0.0;
+            scanData.modelInfo = data.model_info || aiResult.model_info || null;
+            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV3-Small';
             
             // Visual Quality Fields
             scanData.qualityScore = data.qualityScore !== undefined ? data.qualityScore : null;
             scanData.defectScore = data.defectScore !== undefined ? data.defectScore : null;
-            scanData.qualityLevel = data.qualityLevel || 'UNKNOWN';
-            scanData.reason = data.reason || '';
-            scanData.visualAssessmentStatus = data.visualAssessmentStatus || 'INSUFFICIENT EVIDENCE';
-            scanData.microbialSafetyRisk = data.microbialSafetyRisk || 'Unknown / Cannot Determine';
-            scanData.hygieneConfidence = data.hygieneConfidence || 0.0;
+            scanData.qualityLevel = data.qualityLevel || 'STANDARD_APPEARANCE';
+            scanData.reason = data.reason || aiResult.message || '';
+            scanData.message = data.reason || aiResult.message || '';
+            scanData.visualAssessmentStatus = data.visualAssessmentStatus || 'NO_OBVIOUS_VISUAL_CONCERN';
+            scanData.microbialSafetyRisk = 'RGB_CANNOT_CONFIRM_SAFETY';
+            scanData.hygieneConfidence = null; // Food category confidence is NEVER reused as a hygiene score
             scanData.visibleIssues = data.visibleIssues || [];
+            scanData.irregularities = data.irregularities || [];
             scanData.howToEat = data.howToEat || [];
             
             scanData.limitations = data.limitations || "This AI performs visual food-quality analysis. It cannot directly detect bacteria, viruses, toxins, pesticides, or other microscopic/chemical contaminants. Visual appearance does not guarantee microbiological safety.";
@@ -150,8 +251,11 @@ exports.analyzeFood = async (req, res, next) => {
             data: scan
         });
     } catch (error) {
+        cleanupTempUpload(req.file);
         console.error(error);
         next(error);
+    } finally {
+        inFlightScans.delete(userKey);
     }
 };
 
@@ -248,7 +352,10 @@ exports.submitCustomerAssessment = async (req, res, next) => {
         });
 
     } catch (error) {
+        cleanupTempUpload(req.file);
         console.error(error);
         next(error);
+    } finally {
+        inFlightScans.delete(userKey);
     }
 };

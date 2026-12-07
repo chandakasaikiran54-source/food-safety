@@ -24,8 +24,8 @@ api.interceptors.request.use(
 );
 
 export function resolveAssetUrl(assetPath) {
-  if (!assetPath) return '';
-  if (/^https?:\/\//i.test(assetPath)) {
+  if (!assetPath || assetPath.startsWith('inline://')) return '';
+  if (/^(https?:|data:image\/)/i.test(assetPath)) {
     return assetPath;
   }
   const normalized = assetPath.startsWith('/') ? assetPath : `/${assetPath}`;

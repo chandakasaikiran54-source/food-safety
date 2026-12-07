@@ -186,8 +186,8 @@ const ScanFood = () => {
           <div style={{ width: '100%', textAlign: 'center' }}>
             <img src={imagePreview} alt="Captured food" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '8px', marginBottom: '24px' }} />
             <div className="flex justify-center gap-4">
-              <button className="btn btn-secondary" onClick={handleRetake}>Retake</button>
-              <button className="btn btn-primary" onClick={handleAnalyze}>Analyze Food</button>
+              <button className="btn btn-secondary" onClick={handleRetake} disabled={loading}>Retake</button>
+              <button className="btn btn-primary" onClick={handleAnalyze} disabled={loading}>Analyze Food</button>
             </div>
           </div>
         ) : stream ? (

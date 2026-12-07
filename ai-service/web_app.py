@@ -208,81 +208,195 @@ def handle_file_too_large(_err):
     }), 413
 
 
+@app.route("/health", methods=["GET"])
 @app.route("/api/health", methods=["GET"])
 def api_health():
     payload, code = biryani_service.health_payload()
     return jsonify(payload), code
 
 
-def _handle_biryani_prediction():
+def _extract_uploaded_image():
+    """Validate and extract multipart image bytes without duplicating checks across routes."""
     if not biryani_service.is_ready():
         payload, code = biryani_service.health_payload()
-        return jsonify(payload), code
+        return None, None, (jsonify(payload), code)
 
     if "image" not in request.files:
-        return jsonify({
-            "success": False,
-            "status": "MISSING_FILE",
-            "message": "No image file provided. Please upload a JPG, PNG, or WEBP food photo.",
-        }), 400
+        return None, None, (
+            jsonify({
+                "success": False,
+                "status": "MISSING_FILE",
+                "message": "No image file provided. Please upload a JPG, PNG, or WEBP food photo.",
+            }),
+            400,
+        )
 
     file = request.files["image"]
-    if not file or not file.filename:
-        return jsonify({
-            "success": False,
-            "status": "EMPTY_FILENAME",
-            "message": "No image selected. Please choose a valid JPG, PNG, or WEBP photo.",
-        }), 400
+    filename = request.form.get("filename") or getattr(file, "filename", "") or ""
+    if not file or not filename.strip():
+        return None, None, (
+            jsonify({
+                "success": False,
+                "status": "EMPTY_FILENAME",
+                "message": "No image selected. Please choose a valid JPG, PNG, or WEBP photo.",
+            }),
+            400,
+        )
+
+    return file.read(), filename, None
+
+
+def _run_tflite_prediction():
+    file_bytes, filename, err_resp = _extract_uploaded_image()
+    if err_resp is not None:
+        return None, None, err_resp
 
     try:
-        file_bytes = file.read()
-        result = biryani_service.predict_bytes(file_bytes, filename=file.filename)
-        return jsonify(result), 200
+        result = biryani_service.predict_bytes(file_bytes, filename=filename)
+        return result, file_bytes, None
     except ValueError as val_err:
-        return jsonify({
-            "success": False,
-            "status": "INVALID_IMAGE",
-            "message": str(val_err),
-        }), 400
+        return None, None, (
+            jsonify({
+                "success": False,
+                "status": "INVALID_IMAGE",
+                "message": str(val_err),
+            }),
+            400,
+        )
     except RuntimeError as rt_err:
-        return jsonify({
-            "success": False,
-            "status": "SERVICE_UNAVAILABLE",
-            "message": str(rt_err),
-        }), 503
+        return None, None, (
+            jsonify({
+                "success": False,
+                "status": "SERVICE_UNAVAILABLE",
+                "message": str(rt_err),
+            }),
+            503,
+        )
     except Exception as exc:
-        logger.exception("Unexpected error during biryani inference: %s", exc)
-        return jsonify({
-            "success": False,
-            "status": "INFERENCE_ERROR",
-            "message": "Unable to process this image right now. Please try again.",
-        }), 500
+        logger.exception("Unexpected error during TFLite inference: %s", exc)
+        return None, None, (
+            jsonify({
+                "success": False,
+                "status": "INFERENCE_ERROR",
+                "message": "Unable to process this image right now. Please try again.",
+            }),
+            500,
+        )
 
 
 @app.route("/api/biryani/predict", methods=["POST"])
 @app.route("/api/biryani/classify", methods=["POST"])
 @app.route("/api/food-identification/biryani", methods=["POST"])
 def api_biryani_predict():
-    return _handle_biryani_prediction()
+    result, _file_bytes, err_resp = _run_tflite_prediction()
+    if err_resp is not None:
+        return err_resp
+    return jsonify(result), 200
 
 
-@app.route("/api/auth", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/auth/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/health/db", methods=["GET"])
-@app.route("/api/scans", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/scans/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/restaurants", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/restaurants/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/officers", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/officers/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/complaints", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/complaints/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/raw-food", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/raw-food/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/microbial", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/microbial/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/rice", defaults={"_subpath": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-@app.route("/api/rice/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
+@app.route("/analyze", methods=["POST"])
+def api_analyze_food():
+    """Handle Node ScanController POST /analyze using the singleton TFLite classifier."""
+    result, file_bytes, err_resp = _run_tflite_prediction()
+    if err_resp is not None:
+        return err_resp
+
+    label = result["prediction"]
+    score_conf = result["confidence"]
+    is_biryani = result["is_biryani"]
+    thumbnail = biryani_service.create_thumbnail_data_url(file_bytes)
+    model_info = {
+        **result["model_info"],
+        "confidence": score_conf,
+        "separate_validation_model": False,
+    }
+    reason = (
+        f"Dish recognition classified this image as {label} "
+        f"(Biryani model score: {result['biryani_score']:.6f}, decision threshold: {result['decision_threshold']:.3f})."
+    )
+    limitations = (
+        "Visual dish recognition (Biryani vs Other Food) using biryani_classifier.tflite "
+        "cannot detect bacteria, viruses, toxins, pesticides, or improper holding temperatures."
+    )
+
+    return jsonify({
+        "success": True,
+        "isFood": True,
+        "status": "CLASSIFIED",
+        "visualAssessmentStatus": "NO_OBVIOUS_VISUAL_CONCERN",
+        "message": result["message"],
+        "prediction": label,
+        "biryani_score": result["biryani_score"],
+        "other_food_score": result["other_food_score"],
+        "decision_threshold": result["decision_threshold"],
+        "is_biryani": is_biryani,
+        "thumbnail": thumbnail,
+        "data": {
+            "isFoodImage": True,
+            "foodName": label,
+            "foodCategory": label,
+            "foodConfidence": score_conf,
+            "is_biryani": is_biryani,
+            "biryani_score": result["biryani_score"],
+            "other_food_score": result["other_food_score"],
+            "decision_threshold": result["decision_threshold"],
+            "model_info": model_info,
+            "status": "CLASSIFIED",
+            "visualAssessmentStatus": "NO_OBVIOUS_VISUAL_CONCERN",
+            "qualityLevel": "DISH_RECOGNITION_ONLY",
+            "qualityScore": None,
+            "defectScore": None,
+            "hygieneConfidence": None,
+            "microbialSafetyRisk": "RGB_CANNOT_CONFIRM_SAFETY",
+            "visibleIssues": [],
+            "irregularities": [],
+            "positiveIndicators": [],
+            "reason": reason,
+            "howToEat": [],
+            "limitations": limitations,
+        },
+    }), 200
+
+
+@app.route("/api/rice-intelligence/analyze", methods=["POST"])
+def api_rice_intelligence():
+    """Preserve Rice Intelligence lazily when OpenCV dependencies are installed."""
+    if "image" not in request.files:
+        return jsonify({"success": False, "message": "No image provided"}), 400
+    file = request.files["image"]
+    if not file or not file.filename:
+        return jsonify({"success": False, "message": "Empty filename"}), 400
+
+    try:
+        from rice_intelligence import analyze_rice_image  # lazy load to save Render Free RAM
+    except ImportError:
+        return jsonify({
+            "success": False,
+            "status": "RICE_ANALYSIS_UNAVAILABLE",
+            "message": "Rice Intelligence vision pipeline requires OpenCV dependencies not included in this Render Free deployment.",
+        }), 503
+
+    try:
+        file_bytes = file.read()
+        weight_param = request.form.get("weight")
+        weight = float(weight_param) if weight_param else None
+        result = analyze_rice_image(file_bytes, rice_contribution_weight=weight)
+        return jsonify(result), (200 if result.get("success", False) else 400)
+    except Exception as exc:
+        logger.exception("Error in api_rice_intelligence: %s", exc)
+        return jsonify({"success": False, "message": str(exc)}), 500
+
+
+@app.route("/raw-analyze", methods=["POST"])
+@app.route("/microbial-analyze", methods=["POST"])
+def api_optional_pipeline_unavailable():
+    return jsonify({
+        "success": False,
+        "status": "SERVICE_UNAVAILABLE",
+        "message": "This specialized analysis module requires OpenCV/PyTorch dependencies not included in this lightweight deployment.",
+    }), 503
+
+
 def api_express_bridge(_subpath: str = ""):
     if not _express_is_managed_externally():
         return _proxy_to_express()
@@ -291,6 +405,39 @@ def api_express_bridge(_subpath: str = ""):
         "status": "NOT_FOUND",
         "message": "Requested API endpoint is not available in this deployment.",
     }), 404
+
+
+_EXPRESS_PROXY_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH"]
+_EXPRESS_PROXY_PREFIXES = (
+    "/api/auth",
+    "/api/scans",
+    "/api/restaurants",
+    "/api/officers",
+    "/api/complaints",
+    "/api/raw-food",
+    "/api/microbial",
+    "/api/rice",
+)
+app.add_url_rule(
+    "/api/health/db",
+    endpoint="express_bridge_health_db",
+    view_func=api_express_bridge,
+    methods=["GET"],
+)
+for _prefix in _EXPRESS_PROXY_PREFIXES:
+    _ep = _prefix.strip("/").replace("/", "_").replace("-", "_")
+    app.add_url_rule(
+        _prefix,
+        endpoint=f"express_bridge_{_ep}_root",
+        view_func=api_express_bridge,
+        methods=_EXPRESS_PROXY_METHODS,
+    )
+    app.add_url_rule(
+        f"{_prefix}/<path:_subpath>",
+        endpoint=f"express_bridge_{_ep}_subpath",
+        view_func=api_express_bridge,
+        methods=_EXPRESS_PROXY_METHODS,
+    )
 
 
 @app.route("/api/<path:_subpath>", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])

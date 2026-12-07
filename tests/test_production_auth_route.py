@@ -15,6 +15,7 @@ import requests
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BACKEND_NODE_MODULES = (REPO_ROOT / "backend" / "node_modules").resolve()
 HELDOUT_BIRYANI = REPO_ROOT / "biryani_classifier" / "heldout_samples" / "heldout_00_biryani_biryani.jpg"
+HELDOUT_OTHER = REPO_ROOT / "biryani_classifier" / "heldout_samples" / "heldout_05_other_food_cholebhature.png"
 
 PRELOAD_TEMPLATE = r"""
 const fs = require('fs');
@@ -22,9 +23,12 @@ const path = require('path');
 const mongoose = require(path.join(fs.realpathSync.native(__BACKEND_MODULES__), 'mongoose'));
 
 const users = new Map();
+const scans = [];
+const officers = [];
 async function mockConnect() {
   mongoose.connection._readyState = 1;
   Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
+  Object.defineProperty(mongoose.connection, 'name', { value: 'foodsafe-ai', configurable: true });
   mongoose.connection.emit('connected');
   return this;
 }
@@ -102,9 +106,41 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
       };
     };
   } else if (name === 'VerifiedOfficer' && schema) {
-    model.findOne = async () => ({ officerId: 'FDA-HYD-001', verificationStatus: 'VERIFIED' });
+    model.findOne = async (q = {}) => officers.find((o) => !q.officerId || o.officerId === q.officerId) || null;
+    model.create = async (data) => {
+      const doc = new model(data);
+      await doc.validate();
+      officers.push(doc);
+      return doc;
+    };
   } else if (name === 'Scan' && schema) {
-    model.find = () => ({ sort: async () => [] });
+    model.create = async (data) => {
+      const doc = new model(data);
+      await doc.validate();
+      scans.unshift(doc);
+      return doc;
+    };
+    model.find = (q = {}) => ({
+      sort: async () => scans.filter((s) => !q.userId || String(s.userId) === String(q.userId)),
+    });
+    model.findOne = async (q = {}) =>
+      scans.find(
+        (s) =>
+          (!q._id || String(s._id) === String(q._id)) &&
+          (!q.userId || String(s.userId) === String(q.userId))
+      ) || null;
+    model.deleteOne = async (q = {}) => {
+      const idx = scans.findIndex(
+        (s) =>
+          (!q._id || String(s._id) === String(q._id)) &&
+          (!q.userId || String(s.userId) === String(q.userId))
+      );
+      if (idx >= 0) {
+        scans.splice(idx, 1);
+        return { deletedCount: 1 };
+      }
+      return { deletedCount: 0 };
+    };
   }
   return model;
 };
@@ -143,7 +179,7 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
         cls.session.close()
         cls._tmpdir.cleanup()
 
-    def _run_auth_flow(self, base_url: str, check_biryani: bool = True):
+    def _run_auth_flow(self, base_url: str, check_biryani: bool = True, ai_base_url: str | None = None):
         login_page = self.session.get(f"{base_url}/login", timeout=10)
         self.assertEqual(login_page.status_code, 200)
         self.assertIn('<div id="root"></div>', login_page.text)
@@ -269,6 +305,69 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
             self.assertEqual(pred.status_code, 200, pred.text)
             self.assertEqual(pred.json().get("prediction"), "Biryani")
 
+            # Verify Express /api/scans/analyze -> Python POST /analyze + MongoDB Scan storage (no HTTP 405!)
+            auth_hdr = {"Authorization": f"Bearer {rotated_login.json()['data']['token']}"}
+            with open(HELDOUT_BIRYANI, "rb") as fh:
+                scan_b = self.session.post(
+                    f"{base_url}/api/scans/analyze",
+                    headers=auth_hdr,
+                    files={"image": (HELDOUT_BIRYANI.name, fh, "image/jpeg")},
+                    timeout=20,
+                )
+            self.assertEqual(scan_b.status_code, 201, scan_b.text)
+            scan_b_data = scan_b.json()["data"]
+            self.assertEqual(scan_b_data.get("detectedFood"), "Biryani")
+            self.assertEqual(scan_b_data.get("modelInfo", {}).get("checkpoint"), "biryani_classifier.tflite")
+            self.assertTrue(str(scan_b_data.get("image", "")).startswith("data:image/jpeg;base64,"))
+
+            if HELDOUT_OTHER.is_file():
+                with open(HELDOUT_OTHER, "rb") as fh:
+                    scan_o = self.session.post(
+                        f"{base_url}/api/scans/analyze",
+                        headers=auth_hdr,
+                        files={"image": (HELDOUT_OTHER.name, fh, "image/png")},
+                        timeout=20,
+                    )
+                self.assertEqual(scan_o.status_code, 201, scan_o.text)
+                self.assertEqual(scan_o.json()["data"].get("detectedFood"), "Other Food")
+
+            bad_scan = self.session.post(
+                f"{base_url}/api/scans/analyze",
+                headers=auth_hdr,
+                files={"image": ("bad.txt", b"not-an-image", "text/plain")},
+                timeout=10,
+            )
+            self.assertEqual(bad_scan.status_code, 400, bad_scan.text)
+
+            hist = self.session.get(f"{base_url}/api/scans", headers=auth_hdr, timeout=10)
+            self.assertEqual(hist.status_code, 200, hist.text)
+            self.assertGreaterEqual(len(hist.json().get("data", [])), 1)
+            one = self.session.get(
+                f"{base_url}/api/scans/{scan_b_data['_id']}",
+                headers=auth_hdr,
+                timeout=10,
+            )
+            self.assertEqual(one.status_code, 200, one.text)
+            self.assertEqual(one.json()["data"].get("detectedFood"), "Biryani")
+
+            if ai_base_url:
+                with open(HELDOUT_BIRYANI, "rb") as fh:
+                    direct_ai = self.session.post(
+                        f"{ai_base_url}/analyze",
+                        files={"image": (HELDOUT_BIRYANI.name, fh, "image/jpeg")},
+                        timeout=15,
+                    )
+                self.assertNotEqual(direct_ai.status_code, 405, direct_ai.text)
+                self.assertEqual(direct_ai.status_code, 200, direct_ai.text)
+                self.assertEqual(direct_ai.json()["data"].get("foodName"), "Biryani")
+
+                direct_bad = self.session.post(
+                    f"{ai_base_url}/analyze",
+                    files={"image": ("bad.txt", b"not-an-image", "text/plain")},
+                    timeout=10,
+                )
+                self.assertEqual(direct_bad.status_code, 400, direct_bad.text)
+
     def test_missing_jwt_secret_fails_before_saving_partial_user(self):
         env = os.environ.copy()
         env["PORT"] = "8098"
@@ -338,7 +437,7 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
                 "http://127.0.0.1:8092/api/health",
                 lambda d: d.get("database") == "connected" and d.get("model_loaded") is True,
             )
-            self._run_auth_flow("http://127.0.0.1:8092")
+            self._run_auth_flow("http://127.0.0.1:8092", ai_base_url="http://127.0.0.1:8093")
         finally:
             proc.terminate()
             try:

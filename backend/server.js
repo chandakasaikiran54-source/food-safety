@@ -148,14 +148,20 @@ if (fs.existsSync(frontendIndex)) {
 
 const seedMockOfficer = async () => {
   if (officerSeeded) return;
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_MOCK_OFFICER !== 'true') {
+    officerSeeded = true;
+    return;
+  }
   try {
     const officerExists = await VerifiedOfficer.findOne({ officerId: 'FDA-HYD-001' });
     if (!officerExists) {
       await VerifiedOfficer.create({
         officerId: 'FDA-HYD-001',
         name: 'System Admin',
+        designation: 'Food Safety Inspector',
         state: 'Telangana',
         district: 'Hyderabad',
+        sourceName: 'Official FSSAI/FDA Database',
         verificationStatus: 'VERIFIED'
       });
       console.log('Mock Officer seeded: FDA-HYD-001');

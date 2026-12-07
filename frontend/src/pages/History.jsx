@@ -91,8 +91,15 @@ const History = () => {
             <div key={scan._id} className="glass-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', padding: '16px 24px' }}>
               
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: '250px' }}>
-                <div style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
-                  <img src={resolveAssetUrl(scan.image)} alt={scan.detectedFood} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <div style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: 'rgba(255,255,255,0.06)' }}>
+                  {resolveAssetUrl(scan.image) && (
+                    <img
+                      src={resolveAssetUrl(scan.image)}
+                      alt={scan.detectedFood || 'Food scan'}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
                 </div>
                 <div>
                   <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{scan.isFood === false ? 'Invalid Image' : scan.detectedFood}</h4>
@@ -110,8 +117,12 @@ const History = () => {
                 <div style={{ display: 'inline-flex', flexDirection: 'column' }}>
                   {scan.isFood !== false ? (
                     <>
-                      <span style={{ fontSize: '1.2rem', fontWeight: 'bold', color: getScoreColor(scan.score) }}>{scan.score}/100</span>
-                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{scan.visualHygieneRisk || 'N/A'}</span>
+                      <span style={{ fontSize: '1.2rem', fontWeight: 'bold', color: typeof scan.score === 'number' ? getScoreColor(scan.score) : 'var(--primary-color)' }}>
+                        {typeof scan.score === 'number'
+                          ? `${scan.score}/100`
+                          : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}%` : 'Classified')}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{scan.visualAssessmentStatus || scan.visualHygieneRisk || 'Dish Classified'}</span>
                     </>
                   ) : (
                     <span style={{ fontSize: '1rem', color: 'var(--error-color)', fontWeight: 'bold' }}>N/A</span>

@@ -1,5 +1,6 @@
 """Thread-safe TFLite inference service for FoodSafe AI Biryani vs Other Food classifier."""
 
+import base64
 import hashlib
 import io
 import json
@@ -315,6 +316,26 @@ class BiryaniTFLiteService:
                 "task": self.metadata.get("task", "Binary Dish Recognition (Biryani vs Other Food)"),
             },
         }
+
+    def create_thumbnail_data_url(
+        self,
+        image_bytes: bytes,
+        max_size: tuple[int, int] = (240, 240),
+    ) -> str | None:
+        """Build a compact JPEG data URI thumbnail so scan results survive ephemeral disk restarts."""
+        try:
+            with Image.open(io.BytesIO(image_bytes)) as raw_img:
+                if raw_img.format == "JPEG" and max(raw_img.size) >= 512:
+                    raw_img.draft("RGB", (max_size[0] * 2, max_size[1] * 2))
+                raw_img.load()
+                thumb = _normalize_to_rgb(raw_img)
+                thumb.thumbnail(max_size, Image.Resampling.BILINEAR)
+                buf = io.BytesIO()
+                thumb.save(buf, format="JPEG", quality=72, optimize=True)
+                encoded = base64.b64encode(buf.getvalue()).decode("ascii")
+                return f"data:image/jpeg;base64,{encoded}"
+        except Exception:
+            return None
 
 
 _SERVICE_LOCK = threading.Lock()

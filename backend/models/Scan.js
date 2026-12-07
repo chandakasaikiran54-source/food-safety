@@ -57,6 +57,10 @@ const scanSchema = new mongoose.Schema({
         type: [String],
         default: []
     },
+    irregularities: {
+        type: [mongoose.Schema.Types.Mixed],
+        default: []
+    },
     cookingStatus: {
         type: String
     },
@@ -87,6 +91,11 @@ const scanSchema = new mongoose.Schema({
         type: String,
         default: 'MobileNetV3-Food-v1'
     },
+    modelInfo: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+
     recommendations: {
         type: [String],
         default: []
