@@ -222,21 +222,43 @@ const RiceIntelligence = () => {
           <div className="glass-card" style={{ padding: '28px', borderLeft: `6px solid ${getSuitabilityColor(riceData.biryani_suitability?.rating)}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
               <div>
-                <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#94a3b8' }}>
-                  IDENTIFIED RICE VARIETY
-                </span>
-                <h2 style={{ fontSize: '2.2rem', fontWeight: '800', margin: '4px 0 6px 0', textTransform: 'capitalize' }}>
-                  {riceData.type?.replace('_', ' ')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+                  <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#94a3b8' }}>
+                    IDENTIFIED RICE VARIETY
+                  </span>
+                  {riceData.model_source && (
+                    <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
+                      Engine: {riceData.model_source === 'deep_learning_vision_classifier' ? 'Neural Vision Model' : 'Optical Morphology Engine'}
+                    </span>
+                  )}
+                </div>
+
+                <h2 style={{ fontSize: '2.2rem', fontWeight: '800', margin: '4px 0 6px 0', textTransform: 'capitalize', color: riceData.type === 'unknown' ? '#f59e0b' : '#f8fafc' }}>
+                  {riceData.type === 'unknown' ? 'Uncertain / Unknown Variety' : riceData.type?.replace('_', ' ')}
                 </h2>
+
                 {riceData.scientific_label && (
                   <p style={{ fontStyle: 'italic', color: '#94a3b8', fontSize: '0.9rem', marginBottom: '8px' }}>
                     {riceData.scientific_label}
                   </p>
                 )}
+
+                {riceData.model_status && (
+                  <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '8px' }}>
+                    ℹ️ {riceData.model_status}
+                  </p>
+                )}
+
                 {riceData.variety_notice && (
-                  <div style={{ padding: '8px 12px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '6px', fontSize: '0.85rem', color: '#fcd34d', maxWidth: '650px' }}>
+                  <div style={{ padding: '8px 12px', background: riceData.type === 'unknown' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.1)', border: riceData.type === 'unknown' ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '6px', fontSize: '0.85rem', color: riceData.type === 'unknown' ? '#fca5a5' : '#fcd34d', maxWidth: '650px' }}>
                     <FiInfo style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                     {riceData.variety_notice}
+                  </div>
+                )}
+
+                {riceData.type === 'unknown' && (
+                  <div style={{ marginTop: '10px', padding: '10px 14px', background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px', fontSize: '0.82rem', color: '#93c5fd', maxWidth: '650px', lineHeight: '1.4' }}>
+                    💡 <strong>How to get a definitive variety confirmation:</strong> Spread 15–20 individual raw grains on a clean dark or contrasting background so grain boundaries do not touch, and take a sharp close-up photo in good lighting.
                   </div>
                 )}
               </div>
@@ -244,11 +266,11 @@ const RiceIntelligence = () => {
               <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div>
                   <span style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block' }}>Identification Confidence</span>
-                  <span style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--primary-color)' }}>
+                  <span style={{ fontSize: '1.6rem', fontWeight: '800', color: riceData.confidence >= 0.7 ? 'var(--primary-color)' : '#f59e0b' }}>
                     {(riceData.confidence * 100).toFixed(0)}%
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   <span style={{ padding: '4px 10px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.05)', fontSize: '0.8rem' }}>
                     Quality: <strong style={{ color: getQualityColor(riceData.quality?.indicator) }}>{riceData.quality?.indicator?.toUpperCase()}</strong>
                   </span>
@@ -269,17 +291,32 @@ const RiceIntelligence = () => {
                 📐 Grain Morphology & Optics
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {riceData.overlay_data_url && (
+                  <div style={{ marginBottom: '6px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--glass-border)' }}>
+                    <img src={riceData.overlay_data_url} alt="Watershed Grain Overlay" style={{ width: '100%', maxHeight: '220px', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
+                  <span style={{ color: '#cbd5e1' }}>Context / Mode:</span>
+                  <strong style={{ textTransform: 'capitalize' }}>{riceData.grain_context?.replace(/_/g, ' ') || (riceData.is_cooked_dish ? 'Cooked Dish' : 'Raw Grains')}</strong>
+                </div>
+                {riceData.visual_characteristics?.grain_shape && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
+                    <span style={{ color: '#cbd5e1' }}>Grain Shape / Separation:</span>
+                    <strong>{riceData.visual_characteristics.grain_shape} ({riceData.visual_characteristics.grain_separation || 'N/A'})</strong>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Aspect Ratio (L/W):</span>
-                  <strong>{riceData.visual_characteristics?.aspect_ratio ? `${riceData.visual_characteristics.aspect_ratio} : 1` : 'N/A'}</strong>
+                  <strong>{riceData.visual_characteristics?.aspect_ratio ? `${riceData.visual_characteristics.aspect_ratio} : 1` : 'Not isolatable'}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Median Grain Length:</span>
-                  <span>{riceData.visual_characteristics?.grain_length_px ? `${riceData.visual_characteristics.grain_length_px} px` : 'Bulk Cluster'}</span>
+                  <span>{riceData.visual_characteristics?.grain_length_px ? `${riceData.visual_characteristics.grain_length_px} px` : 'Bulk / Clustered'}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Median Grain Width:</span>
-                  <span>{riceData.visual_characteristics?.grain_width_px ? `${riceData.visual_characteristics.grain_width_px} px` : 'Bulk Cluster'}</span>
+                  <span>{riceData.visual_characteristics?.grain_width_px ? `${riceData.visual_characteristics.grain_width_px} px` : 'Bulk / Clustered'}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Size Uniformity:</span>
@@ -317,7 +354,7 @@ const RiceIntelligence = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Broken Grains:</span>
-                  <span>{riceData.quality?.broken_grains !== null && riceData.quality?.broken_grains !== undefined ? `${riceData.quality.broken_grains}%` : 'Cluster assessment'}</span>
+                  <span>{riceData.quality?.broken_grains !== null && riceData.quality?.broken_grains !== undefined ? `${riceData.quality.broken_grains}%` : (riceData.is_cooked_dish ? 'Not measurable in cooked dish' : 'Cluster assessment')}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--glass-border)' }}>
                   <span style={{ color: '#cbd5e1' }}>Foreign Matter:</span>
@@ -328,6 +365,11 @@ const RiceIntelligence = () => {
                   <span>{riceData.quality?.abnormal_grains ? 'Observed' : 'None Detected'}</span>
                 </div>
               </div>
+              {riceData.quality?.scientific_disclaimer && (
+                <div style={{ marginTop: '14px', padding: '10px 12px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '6px', border: '1px solid var(--glass-border)', fontSize: '0.74rem', color: '#94a3b8', lineHeight: '1.4' }}>
+                  <strong>Scientific Safety:</strong> {riceData.quality.scientific_disclaimer}
+                </div>
+              )}
             </div>
 
           </div>
@@ -397,32 +439,80 @@ const RiceIntelligence = () => {
                 </span>
               </div>
               <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '14px' }}>
-                {riceData.nutrition?.basis} ({riceData.nutrition?.variety_referenced})
+                {riceData.nutrition?.variety_referenced}
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginBottom: '16px' }}>
-                <div style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.03)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Calories</span>
-                  <div style={{ fontSize: '1.2rem', fontWeight: '700' }}>{riceData.nutrition?.calories_kcal ?? 'N/A'} kcal</div>
+              {/* DUAL NUTRITION DISPLAY: RAW VS COOKED */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                
+                {/* Column 1: Raw Rice Basis */}
+                <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--glass-border)' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#60a5fa', textTransform: 'uppercase', marginBottom: '8px', textAlign: 'center' }}>
+                    🌾 Per 100g Raw Rice
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Calories:</span>
+                      <strong>{riceData.nutrition?.raw_values?.calories_kcal ?? '350-358'} kcal</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Protein:</span>
+                      <strong style={{ color: '#60a5fa' }}>{riceData.nutrition?.raw_values?.protein_g ?? '6.8-7.9'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Carbs:</span>
+                      <strong>{riceData.nutrition?.raw_values?.carbohydrates_g ?? '78-80'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Fat:</span>
+                      <strong>{riceData.nutrition?.raw_values?.fat_g ?? '0.5-0.6'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Fiber:</span>
+                      <strong>{riceData.nutrition?.raw_values?.fiber_g ?? '1.0-1.4'} g</strong>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.03)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Protein</span>
-                  <div style={{ fontSize: '1.2rem', fontWeight: '700', color: '#60a5fa' }}>{riceData.nutrition?.protein_g ? `${riceData.nutrition.protein_g} g` : 'N/A'}</div>
+
+                {/* Column 2: Cooked Rice Portion */}
+                <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.04)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#34d399', textTransform: 'uppercase', marginBottom: '8px', textAlign: 'center' }}>
+                    🍲 Per 100g Cooked Portion
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Calories:</span>
+                      <strong>{riceData.nutrition?.cooked_values?.calories_kcal ?? '~130'} kcal</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Protein:</span>
+                      <strong style={{ color: '#34d399' }}>{riceData.nutrition?.cooked_values?.protein_g ?? '~2.6'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Carbs:</span>
+                      <strong>{riceData.nutrition?.cooked_values?.carbohydrates_g ?? '~28'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Fat:</span>
+                      <strong>{riceData.nutrition?.cooked_values?.fat_g ?? '~0.3'} g</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#94a3b8' }}>Fiber:</span>
+                      <strong>{riceData.nutrition?.cooked_values?.fiber_g ?? '~0.4'} g</strong>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.03)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Carbohydrates</span>
-                  <div style={{ fontSize: '1.2rem', fontWeight: '700' }}>{riceData.nutrition?.carbohydrates_g ? `${riceData.nutrition.carbohydrates_g} g` : 'N/A'}</div>
-                </div>
-                <div style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.03)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Dietary Fiber</span>
-                  <div style={{ fontSize: '1.2rem', fontWeight: '700' }}>{riceData.nutrition?.fiber_g ? `${riceData.nutrition.fiber_g} g` : 'N/A'}</div>
-                </div>
+
               </div>
+
+              <p style={{ fontSize: '0.72rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '12px' }}>
+                Note: Cooking absorbs water (approx. 2.5x–2.8x by weight), lowering caloric and macronutrient density per 100g.
+              </p>
 
               {riceData.nutrition?.minerals_mg && Object.keys(riceData.nutrition.minerals_mg).length > 0 && (
                 <div>
-                  <h4 style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: '8px' }}>Essential Minerals (per 100g raw):</h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '0.8rem' }}>
+                  <h4 style={{ fontSize: '0.82rem', color: '#94a3b8', marginBottom: '6px' }}>Essential Minerals (per 100g raw):</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '0.78rem' }}>
                     {Object.entries(riceData.nutrition.minerals_mg).map(([min, val]) => (
                       <div key={min} style={{ padding: '4px 8px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '4px' }}>
                         <span style={{ textTransform: 'capitalize', color: '#cbd5e1' }}>{min}:</span> <strong>{val} mg</strong>
@@ -435,6 +525,7 @@ const RiceIntelligence = () => {
                 * {riceData.nutrition?.reference_note}
               </p>
             </div>
+
 
             {/* Card 6: Carbohydrate & Glycemic Information */}
             <div className="glass-card" style={{ padding: '24px' }}>

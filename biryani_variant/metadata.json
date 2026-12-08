@@ -1,0 +1,63 @@
+{
+  "task": "Biryani Variant & Rice Dish Classifier",
+  "architecture": "efficientnet_b0 (ImageNet pretrained, float16 TFLite quantized)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "preprocessing": "(pixel_float32 / 127.5) - 1.0",
+  "classes": [
+    "chicken_biryani",
+    "egg_biryani",
+    "mutton_biryani",
+    "other_food",
+    "other_rice_dishes",
+    "vegetable_biryani"
+  ],
+  "confidence_threshold": 0.76,
+  "tflite_model": "biryani_variant.tflite",
+  "tflite_size_bytes": 8585604,
+  "tflite_sha256": "831d29b5c1f7682242cc56f59d8cbe52893306c17232cbfefc7cbfb396fbd711",
+  "training_device": "xpu:0 (Intel(R) Graphics, driver=unknown)",
+  "dataset_audit": {
+    "split_counts": {
+      "train": {
+        "chicken_biryani": 418,
+        "mutton_biryani": 258,
+        "egg_biryani": 65,
+        "vegetable_biryani": 62,
+        "other_rice_dishes": 237,
+        "other_food": 252
+      },
+      "val": {
+        "chicken_biryani": 96,
+        "mutton_biryani": 41,
+        "egg_biryani": 15,
+        "vegetable_biryani": 14,
+        "other_rice_dishes": 51,
+        "other_food": 54
+      },
+      "test": {
+        "chicken_biryani": 111,
+        "mutton_biryani": 67,
+        "egg_biryani": 15,
+        "vegetable_biryani": 15,
+        "other_rice_dishes": 50,
+        "other_food": 54
+      }
+    },
+    "prawn_biryani_downloaded": 14,
+    "prawn_biryani_included": false,
+    "missing_or_insufficient_classes": [
+      "prawn_biryani"
+    ],
+    "sources": [
+      "IIIT-H How Does India Cook Biryani (120 YouTube videos, video-level split)",
+      "Codatta/MM-Food-100K",
+      "Wikimedia Commons (Creative Commons)",
+      "rajistics/indian_food_images (fried_rice)",
+      "bharat-raghunathan/indian-foods-dataset (other_food)"
+    ]
+  }
+}

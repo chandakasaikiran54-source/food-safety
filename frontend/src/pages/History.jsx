@@ -105,9 +105,12 @@ const History = () => {
                   <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>
                     {scan.isFood === false
                       ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Unclear Photo' : 'No Food Detected')
-                      : scan.detectedFood}
+                      : (scan.biryaniVariant?.display_name || scan.detectedFood)}
                   </h4>
-                  <p style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{new Date(scan.createdAt).toLocaleDateString()}</p>
+                  <p style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>
+                    {new Date(scan.createdAt).toLocaleDateString()}
+                    {scan.regionalBiryani?.is_confident && scan.regionalBiryani?.style_name ? ` · ${scan.regionalBiryani.style_name}` : ''}
+                  </p>
                 </div>
               </div>
 

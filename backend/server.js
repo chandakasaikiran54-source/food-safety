@@ -109,6 +109,7 @@ app.get('/api/health', async (_req, res) => {
     ...getAuthConfigStatus(),
     model_loaded: aiReady,
     food_validator_loaded: Boolean(aiHealth.food_validator_loaded),
+    multitask_models: aiHealth.multitask_models || null,
     ai_service: aiHealth,
   });
 });

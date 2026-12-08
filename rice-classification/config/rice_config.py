@@ -23,6 +23,10 @@ CONFIG_PATH = EXPORT_DIR / "preprocessing_config.json"
 METRICS_PATH = EXPORT_DIR / "metrics.json"
 
 # Dataset Specs (Prabira Sethy / Mendeley Data DOI: 10.17632/c5y6gjwdzh.1)
+# NOTE: The Mendeley Data archive contains 5 milled rice varieties:
+# ['Arborio', 'Basmati', 'Ipsala', 'Jasmine', 'Karacadag'].
+# It does NOT contain Sona Masuri or HMT. To train a reliable Sona Masuri or HMT classifier,
+# separate verified training datasets (e.g., from ICAR-IIRR) must be acquired.
 MENDELEY_DATASET_ID = "c5y6gjwdzh"
 MENDELEY_FILE_ID = "86367406-086b-4e6d-a959-b6ffa63b3324"
 MENDELEY_DOWNLOAD_URL = (
@@ -32,19 +36,25 @@ MENDELEY_DOWNLOAD_URL = (
 ARCHIVE_FILENAME = "Milled_Rice_Dataset.7z"
 
 # Class Mapping
+# HMT and Sona Masuri (BPT 5204) are distinct cultivars and must NOT be conflated.
 RAW_TO_TARGET_MAP = {
     "basmati": "basmati",
-    "hmt": "sona_masuri",
+    "sonamasoori": "sona_masuri",
+    "sona_masuri": "sona_masuri",
+    "bpt5204": "sona_masuri",
+    "hmt": "other_rice",        # HMT is distinct; mapped to other_rice until dedicated HMT model class is trained
     "arborio": "other_rice",
     "ipsala": "other_rice",
     "jasmine": "other_rice",
     "karacadag": "other_rice",
+    "massori": "other_rice",
     "masuri": "other_rice",
     "jhili": "other_rice",
     "unknown": "unknown"
 }
 
 TARGET_CLASSES = ["basmati", "sona_masuri", "other_rice", "unknown"]
+
 NUM_CLASSES = len(TARGET_CLASSES)
 
 CLASS_TO_IDX = {cls_name: idx for idx, cls_name in enumerate(TARGET_CLASSES)}

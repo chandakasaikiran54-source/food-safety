@@ -1,0 +1,40 @@
+{
+  "split_counts": {
+    "train": {
+      "chicken_biryani": 418,
+      "mutton_biryani": 258,
+      "egg_biryani": 65,
+      "vegetable_biryani": 62,
+      "other_rice_dishes": 237,
+      "other_food": 252
+    },
+    "val": {
+      "chicken_biryani": 96,
+      "mutton_biryani": 41,
+      "egg_biryani": 15,
+      "vegetable_biryani": 14,
+      "other_rice_dishes": 51,
+      "other_food": 54
+    },
+    "test": {
+      "chicken_biryani": 111,
+      "mutton_biryani": 67,
+      "egg_biryani": 15,
+      "vegetable_biryani": 15,
+      "other_rice_dishes": 50,
+      "other_food": 54
+    }
+  },
+  "prawn_biryani_downloaded": 14,
+  "prawn_biryani_included": false,
+  "missing_or_insufficient_classes": [
+    "prawn_biryani"
+  ],
+  "sources": [
+    "IIIT-H How Does India Cook Biryani (120 YouTube videos, video-level split)",
+    "Codatta/MM-Food-100K",
+    "Wikimedia Commons (Creative Commons)",
+    "rajistics/indian_food_images (fried_rice)",
+    "bharat-raghunathan/indian-foods-dataset (other_food)"
+  ]
+}

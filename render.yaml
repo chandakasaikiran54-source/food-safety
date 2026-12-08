@@ -17,6 +17,18 @@ services:
         value: biryani_classifier/biryani_classifier.tflite
       - key: BIRYANI_METADATA_PATH
         value: biryani_classifier/metadata.json
+      - key: BIRYANI_VARIANT_TFLITE_PATH
+        value: biryani_variant/biryani_variant.tflite
+      - key: BIRYANI_VARIANT_METADATA_PATH
+        value: biryani_variant/metadata.json
+      - key: REGIONAL_BIRYANI_TFLITE_PATH
+        value: ml/biryani/models/regional_biryani.tflite
+      - key: REGIONAL_BIRYANI_METADATA_PATH
+        value: ml/biryani/models/metadata.json
+      - key: RICE_VARIETY_TFLITE_PATH
+        value: rice_variety/cooked_model/cooked_rice_variety.tflite
+      - key: RICE_VARIETY_METADATA_PATH
+        value: rice_variety/cooked_model/metadata.json
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

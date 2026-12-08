@@ -168,6 +168,12 @@ exports.analyzeFood = async (req, res, next) => {
             formData.append('image', fs.createReadStream(absolutePath), uploadName);
         }
         formData.append('filename', uploadName);
+        if (req.body && req.body.serving_weight_g) {
+            formData.append('serving_weight_g', String(req.body.serving_weight_g));
+        }
+        if (req.body && req.body.mm_per_px) {
+            formData.append('mm_per_px', String(req.body.mm_per_px));
+        }
 
         let aiResult = {};
         try {
@@ -246,6 +252,13 @@ exports.analyzeFood = async (req, res, next) => {
             scanData.opticalQuality = data.opticalQuality || null;
             scanData.riceAnalysisEligible = Boolean(aiResult.riceAnalysisEligible || data.riceAnalysis?.applicable);
             scanData.riceAnalysis = data.riceAnalysis || null;
+            scanData.biryaniVariant = data.biryaniVariant || null;
+            scanData.regionalBiryani = data.regionalBiryani || null;
+            scanData.biryaniSuitability = data.biryaniSuitability || null;
+            scanData.nutritionEstimate = data.nutritionEstimate || null;
+            scanData.chickenAppearance = data.chickenAppearance || null;
+            scanData.advantagesDisadvantages = data.advantagesDisadvantages || null;
+            scanData.analysisStages = data.analysisStages || null;
             
             // Visual Quality Fields (never fabricate numerical scores when unmeasured)
             scanData.qualityScore = data.qualityScore !== undefined ? data.qualityScore : null;

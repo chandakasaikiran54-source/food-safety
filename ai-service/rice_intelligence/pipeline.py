@@ -1,35 +1,37 @@
+"""Rice Intelligence Pipeline combining OpenCV Watershed Morphometry & Culinary/Nutrition Layers."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
 import cv2
 import numpy as np
-import io
 from PIL import Image
 
-from .config import DEFAULT_RICE_CONTRIBUTION_WEIGHT
-from .morphology_engine import check_image_quality, segment_and_analyze_grains
 from .color_engine import analyze_rice_color
-from .variety_classifier import classify_rice_variety
-from .quality_engine import assess_rice_quality
+from .config import DEFAULT_RICE_CONTRIBUTION_WEIGHT
 from .culinary_engine import evaluate_culinary_profile
-from .nutrition_engine import get_rice_nutrition_profile
 from .hygiene_engine import evaluate_visual_hygiene
+from .morphology_engine import check_image_quality, segment_and_analyze_grains
+from .nutrition_engine import get_rice_nutrition_profile
+from .quality_engine import assess_rice_quality
+from .variety_classifier import classify_rice_variety
 
-def analyze_rice_image(image_input, rice_contribution_weight=None):
-    """
-    Main entrypoint for Rice Intelligence Analysis.
-    Combines Computer Vision (grain segmentation, morphology, color) with
-    Verified Food Science & Nutrition Knowledge.
-    
-    Accepts:
-    - numpy ndarray (OpenCV BGR image)
-    - bytes / bytearray (image file bytes)
-    - PIL Image
-    - file path (str or Path)
-    
-    Returns structured JSON strictly adhering to Phase 19 specification.
-    """
+logger = logging.getLogger(__name__)
+
+
+def analyze_rice_image(
+    image_input: Any,
+    rice_contribution_weight: float | None = None,
+    mm_per_px: float | None = None,
+    cooked_variety_override: dict[str, Any] | None = None,
+    regional_style_hint: str | None = None,
+) -> dict[str, Any]:
+    """Main entrypoint for Rice Intelligence Analysis (Watershed CV + Culinary & Nutrition Layer)."""
     if rice_contribution_weight is None:
         rice_contribution_weight = DEFAULT_RICE_CONTRIBUTION_WEIGHT
 
-    # 1. Decode to CV2 BGR image
     cv_img = None
     try:
         if isinstance(image_input, np.ndarray):
@@ -42,167 +44,143 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
             cv_img = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         elif isinstance(image_input, str):
             cv_img = cv2.imread(image_input)
-    except Exception as e:
-        return {
-            "success": False,
-            "food": "biryani",
-            "message": f"Error decoding image: {str(e)}",
-            "rice": None
-        }
+    except Exception as exc:
+        return {"success": False, "food": "biryani", "message": f"Error decoding image: {exc}", "rice": None}
 
     if cv_img is None or cv_img.size == 0:
-        return {
-            "success": False,
-            "food": "biryani",
-            "message": "Unable to read or decode image file.",
-            "rice": None
-        }
+        return {"success": False, "food": "biryani", "message": "Unable to read or decode image file.", "rice": None}
 
-    # 2. Image Quality Check
     is_good, quality_msg = check_image_quality(cv_img)
     if not is_good:
-        return {
-            "success": False,
-            "food": "biryani",
-            "message": quality_msg,
-            "rice": None
-        }
+        return {"success": False, "food": "biryani", "message": quality_msg, "rice": None}
 
-    # 3. Grain Morphology & Segmentation
-    morphology = segment_and_analyze_grains(cv_img)
+    morphology = segment_and_analyze_grains(cv_img, mm_per_px=mm_per_px)
     if not morphology.get("success", False) or not morphology.get("rice_detected", False):
         return {
             "success": False,
             "food": "unknown",
             "module": "rice_intelligence",
             "rice_contribution_weight": rice_contribution_weight,
-            "message": morphology.get("reason", "Rice analysis is only supported for rice dishes. No prominent rice grains detected in image."),
+            "message": morphology.get(
+                "reason",
+                "Rice analysis is only supported for rice dishes. No prominent rice grains detected in image.",
+            ),
             "rice": {
                 "type": "unknown",
                 "confidence": 0.0,
                 "scientific_label": "Unidentified / Non-Rice Image",
-                "model_source": "optical_morphology_calibrated_engine",
+                "model_source": "optical_watershed_morphometry",
                 "model_status": "No prominent rice grain geometry detected.",
                 "variety_notice": "Image does not exhibit detectable rice grains. Rice analysis is restricted to supported rice dishes.",
                 "grain_context": "no_rice_detected",
                 "is_cooked_dish": False,
                 "nutrition": None,
                 "glycemic_information": None,
-            }
+            },
         }
 
-    # 4. Color & Discoloration Analysis
     color_res = analyze_rice_color(cv_img)
 
-    # 5. Rice Variety Identification
-    variety_res = classify_rice_variety(morphology, color_res, cv_img=cv_img)
+    if cooked_variety_override and cooked_variety_override.get("status") == "prediction_available":
+        variety_res = cooked_variety_override
+    else:
+        variety_res = classify_rice_variety(morphology, color_res, cv_img=cv_img)
 
-    # 6. Quality Assessment
     quality_res = assess_rice_quality(morphology, color_res)
-
-    # 7. Biryani Culinary Profile
     culinary_res = evaluate_culinary_profile(variety_res, morphology, quality_res)
 
-    # 8. Verified Nutrition & Glycemic Layer
+    # Integrate regional culinary suitability advisor cleanly
+    suitability_detail = culinary_res["biryani_suitability"]
+    try:
+        from nutrition.culinary_advisor import evaluate_biryani_suitability
+
+        adv = evaluate_biryani_suitability(
+            morphology.get("metrics"),
+            rice_variety=variety_res.get("type", "unknown"),
+            regional_style=regional_style_hint,
+            is_cooked_dish=bool(morphology.get("is_cooked_dish", False)),
+        )
+        suitability_detail = {
+            **suitability_detail,
+            "category": adv["category"],
+            "simple_explanation": adv["simple_explanation"],
+            "why_preferred": adv["why_preferred"],
+            "advantages": adv["advantages"],
+            "disadvantages": adv["disadvantages"],
+            "alternatives": adv["alternatives"],
+            "compatible_styles": adv["compatible_styles"],
+            "observed_vs_documented_note": adv["observed_vs_documented_note"],
+        }
+    except Exception as exc:
+        logger.debug("Extended culinary suitability helper skipped cleanly: %s", exc)
+
     nutrition_res = get_rice_nutrition_profile(variety_res.get("type", "unknown"))
-
-    # 9. Rice-Based Visual Hygiene Indicator
     hygiene_res = evaluate_visual_hygiene(morphology, color_res, quality_res)
-
-    # 10. Compile Structured JSON adhering to Phase 19
     metrics = morphology.get("metrics") or {}
-    
-    # Grain length / width: Report in pixels or null (no physical calibration assumed)
-    grain_length = metrics.get("median_length_px")
-    grain_width = metrics.get("median_width_px")
-    aspect_ratio = metrics.get("median_aspect_ratio")
-    uniformity = metrics.get("uniformity", "medium")
-    broken_grains = metrics.get("broken_grain_percentage")
 
-    final_report = {
+    return {
         "success": True,
         "food": "biryani",
         "module": "rice_intelligence",
         "rice_contribution_weight": rice_contribution_weight,
-        "design_hypothesis_note": f"Rice quality contributes a configurable {int(rice_contribution_weight * 100)}% to the overall Biryani assessment design hypothesis.",
-
+        "design_hypothesis_note": (
+            f"Rice quality contributes a configurable {int(rice_contribution_weight * 100)}% to the overall Biryani assessment design hypothesis."
+        ),
         "rice": {
             "type": variety_res.get("type", "unknown"),
+            "display_name": variety_res.get("display_name") or variety_res.get("type", "unknown").replace("_", " ").title(),
+            "grain_description": variety_res.get("grain_description") or metrics.get("grain_shape"),
             "confidence": variety_res.get("confidence", 0.0),
             "scientific_label": variety_res.get("scientific_label", ""),
-            "model_source": variety_res.get("model_source", "optical_morphology_calibrated_engine"),
+            "model_source": variety_res.get("model_source", "optical_watershed_morphometry"),
             "model_status": variety_res.get("model_status", ""),
             "variety_notice": variety_res.get("notice", ""),
-            "grain_context": morphology.get("grain_segmentation_mode", "individual_raw_grains"),
+            "evidence": variety_res.get("evidence", ""),
+            "grain_context": morphology.get("grain_segmentation_mode", "individual_raw_watershed"),
             "is_cooked_dish": morphology.get("is_cooked_dish", False),
-
+            "segmented_grains_count": morphology.get("segmented_grains_count", 0),
+            "overlay_data_url": morphology.get("overlay_data_url"),
             "visual_characteristics": {
-                "grain_length_px": grain_length,
-                "grain_width_px": grain_width,
-                "aspect_ratio": aspect_ratio,
+                "grain_length_px": metrics.get("median_length_px"),
+                "grain_width_px": metrics.get("median_width_px"),
+                "grain_length_mm": metrics.get("median_length_mm"),
+                "grain_width_mm": metrics.get("median_width_mm"),
+                "physical_scale_calibrated": metrics.get("physical_scale_calibrated", False),
+                "aspect_ratio": metrics.get("median_aspect_ratio"),
                 "p75_aspect_ratio": metrics.get("p75_aspect_ratio"),
                 "max_aspect_ratio": metrics.get("max_aspect_ratio"),
-                "uniformity": uniformity,
+                "grain_elongation": metrics.get("grain_elongation"),
+                "elongation_label": metrics.get("elongation_label"),
+                "grain_shape": metrics.get("grain_shape"),
+                "uniformity": metrics.get("uniformity", "medium"),
+                "grain_separation": metrics.get("grain_separation"),
+                "separation_score": metrics.get("separation_score"),
+                "clumping_level": metrics.get("clumping_level"),
+                "apparent_stickiness": metrics.get("apparent_stickiness"),
                 "colour": color_res.get("dominant_color", "Normal"),
+                "colour_distribution": metrics.get("colour_distribution"),
+                "visible_texture": metrics.get("visible_texture"),
                 "brightness_score": color_res.get("brightness_score"),
                 "visible_discoloration": color_res.get("visible_discoloration", False),
                 "discoloration_details": color_res.get("discoloration_details", []),
-                "calibration_note": "Dimensions reported in pixels and dimensionless aspect ratio. Millimeter values require a physical calibration target."
+                "calibration_note": metrics.get("calibration_note"),
             },
-
             "quality": {
                 "indicator": quality_res.get("indicator", "medium"),
-                "broken_grains": broken_grains,
+                "broken_grains": metrics.get("broken_grain_percentage"),
                 "foreign_material": quality_res.get("foreign_material", False),
                 "abnormal_grains": quality_res.get("abnormal_grains", False),
                 "reason": quality_res.get("reason", ""),
-                "scientific_disclaimer": quality_res.get("scientific_disclaimer", "")
+                "scientific_disclaimer": quality_res.get("scientific_disclaimer", ""),
             },
-
-            "biryani_suitability": {
-                "rating": culinary_res["biryani_suitability"]["rating"],
-                "reason": culinary_res["biryani_suitability"]["reason"]
-            },
-
-            "culinary_profile": {
-                "expected_texture": culinary_res["culinary_profile"]["expected_texture"],
-                "grain_separation": culinary_res["culinary_profile"]["grain_separation"],
-                "aroma_potential": culinary_res["culinary_profile"]["aroma_potential"],
-                "cooking_characteristics": culinary_res["culinary_profile"]["cooking_characteristics"],
-                "taste_prediction": culinary_res["culinary_profile"]["taste_prediction"]
-            },
-
-            "nutrition": {
-                "variety_referenced": nutrition_res["nutrition"].get("variety_referenced"),
-                "basis": nutrition_res["nutrition"].get("basis"),
-                "calories_kcal": nutrition_res["nutrition"].get("calories_kcal"),
-                "protein_g": nutrition_res["nutrition"].get("protein_g"),
-                "carbohydrates_g": nutrition_res["nutrition"].get("carbohydrates_g"),
-                "fat_g": nutrition_res["nutrition"].get("fat_g"),
-                "fiber_g": nutrition_res["nutrition"].get("fiber_g"),
-                "minerals_mg": nutrition_res["nutrition"].get("minerals_mg", {}),
-                "raw_values": nutrition_res["nutrition"].get("raw_values"),
-                "cooked_values": nutrition_res["nutrition"].get("cooked_values"),
-                "reference_note": nutrition_res["nutrition"].get("reference_note")
-            },
-
-            "glycemic_information": {
-                "gi": nutrition_res["glycemic_information"].get("gi"),
-                "gi_category": nutrition_res["glycemic_information"].get("gi_category"),
-                "glycemic_load": nutrition_res["glycemic_information"].get("glycemic_load"),
-                "amylose_context": nutrition_res["glycemic_information"].get("amylose_context"),
-                "interpretation": nutrition_res["glycemic_information"].get("interpretation"),
-                "cooking_factors": nutrition_res["glycemic_information"].get("cooking_factors"),
-                "limitations": nutrition_res["glycemic_information"].get("limitations")
-            },
-
+            "biryani_suitability": suitability_detail,
+            "culinary_profile": culinary_res["culinary_profile"],
+            "nutrition": nutrition_res["nutrition"],
+            "glycemic_information": nutrition_res["glycemic_information"],
             "hygiene_indicator": {
                 "rating": hygiene_res.get("rating", "Good visible condition"),
                 "visible_concerns": hygiene_res.get("visible_concerns", []),
-                "limitations": hygiene_res.get("limitations", "Image-based visual assessment only.")
-            }
-        }
+                "limitations": hygiene_res.get("limitations", "Image-based visual assessment only."),
+            },
+        },
     }
-
-    return final_report
-

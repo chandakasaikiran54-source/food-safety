@@ -1,0 +1,34 @@
+{
+  "split_counts": {
+    "train": {
+      "basmati_cooked": 320,
+      "seeraga_samba_cooked": 315,
+      "other_cooked_rice": 168,
+      "jeera_rice": 37
+    },
+    "val": {
+      "basmati_cooked": 79,
+      "seeraga_samba_cooked": 53,
+      "other_cooked_rice": 36,
+      "jeera_rice": 9
+    },
+    "test": {
+      "basmati_cooked": 89,
+      "seeraga_samba_cooked": 88,
+      "other_cooked_rice": 36,
+      "jeera_rice": 7
+    }
+  },
+  "probe_counts": {
+    "basmati_cc": 58,
+    "seeraga_samba_cc": 50,
+    "jeera_rice": 60,
+    "sona_masoori_cooked": 1,
+    "ponni_cooked": 0
+  },
+  "missing_cooked_cultivar_datasets": [
+    "sona_masoori_cooked",
+    "ponni_cooked"
+  ],
+  "note": "Raw milled grain dataset is NEVER mixed into cooked training or reported as cooked accuracy."
+}

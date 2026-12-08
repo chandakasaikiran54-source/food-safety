@@ -19,7 +19,7 @@ except ImportError as e:
     logger.error(f"Could not import biryani inference module: {e}")
     identify_biryani = None
 
-def run_biryani_identification(image_bytes_or_cv):
+def run_biryani_identification(image_bytes_or_cv, skip_food_validation=False):
     """
     Adapter function that invokes the Biryani identification engine.
     """
@@ -31,4 +31,5 @@ def run_biryani_identification(image_bytes_or_cv):
             "confidence": 0.0,
             "message": "Biryani identification service module not available."
         }
-    return identify_biryani(image_bytes_or_cv)
+    return identify_biryani(image_bytes_or_cv, skip_food_validation=skip_food_validation)
+

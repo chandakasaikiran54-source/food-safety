@@ -118,6 +118,34 @@ const scanSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed,
         default: null
     },
+    biryaniVariant: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    regionalBiryani: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    biryaniSuitability: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    nutritionEstimate: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    chickenAppearance: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    advantagesDisadvantages: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    analysisStages: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
     positiveIndicators: {
         type: [String],
         default: []

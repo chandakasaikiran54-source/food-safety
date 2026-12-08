@@ -54,15 +54,8 @@ FOOD_CLASSIFIER = None
 
 def load_models():
     global FOOD_CLASSIFIER
-    try:
-        from transformers import pipeline
-        logger.info("Loading zero-shot classification model...")
-        device = 0 if torch.cuda.is_available() else -1
-        FOOD_CLASSIFIER = pipeline("zero-shot-image-classification", model="openai/clip-vit-base-patch32", device=device)
-        logger.info("Model loaded successfully.")
-    except Exception as e:
-        logger.error(f"Failed to load transformers model: {e}")
-        FOOD_CLASSIFIER = None
+    # Transformers zero-shot model is optional; avoid blocking startup on online download
+    FOOD_CLASSIFIER = None
 
 FOOD_HYGIENE_MODEL = None
 def load_food_hygiene_model():
@@ -110,6 +103,7 @@ load_food_type_model()
 from food_analyzers.biryani_analyzer import analyze_biryani_visual_quality
 from food_analyzers.biryani_adapter import run_biryani_identification
 from microbial.microbial_detector import analyze_microbial_image
+from food_validator import validate_food_image
 
 def get_food_type(cv_image):
     if not FOOD_TYPE_MODEL:
@@ -165,60 +159,117 @@ def analyze():
     if cv_image is None:
         return jsonify({"success": False, "message": "Failed to read image"}), 400
         
-    # 1. Image Quality Check
-    is_good, q_msg = assess_image_quality(cv_image)
-    if not is_good:
-        return jsonify({"success": False, "message": q_msg}), 400
-        
-    # 2. Biryani Identification
-    biryani_id_result = run_biryani_identification(cv_image)
-    is_biryani = biryani_id_result.get("is_biryani", False)
-    confidence = biryani_id_result.get("confidence", 0.0)
-    detected_food = biryani_id_result.get("food", "other")
-    
-    if not is_biryani:
-        msg = biryani_id_result.get("message", "Biryani not detected. Please upload a clear image of Biryani.")
+    # 1. Food-Image Validation (Strict screening: rejects selfies, people, documents, rooms, objects)
+    food_val = validate_food_image(cv_image)
+    if food_val.get("status") == "LOW_IMAGE_QUALITY":
+        return jsonify({
+            "success": False,
+            "isFood": False,
+            "status": "LOW_IMAGE_QUALITY",
+            "message": food_val.get("message", "Image quality is too low. Please upload a clearer image.")
+        }), 400
+
+    if not food_val.get("isFoodImage", False):
+        val_status = food_val.get("status", "NOT_FOOD")
+        val_msg = food_val.get("message", "Food image not detected. Please upload a clear photo of food.")
+        logger.info(f"[AI Service] Image rejected by FoodValidator: status={val_status}, msg={val_msg}")
         return jsonify({
             "success": True,
-            "isFood": detected_food != "non_food",
+            "isFood": False,
+            "status": val_status,
+            "message": val_msg,
             "data": {
-                "foodName": "Not Biryani" if detected_food != "non_food" else "Non-Food",
-                "foodConfidence": round(confidence, 2) if confidence else 0.0,
-                "is_biryani": False,
-                "message": msg
+                "isFoodImage": False,
+                "foodCategory": None,
+                "foodName": "Non-Food",
+                "confidence": food_val.get("confidence", 0.0),
+                "status": val_status,
+                "message": val_msg,
+                "qualityScore": None,
+                "defectScore": None,
+                "visualAssessmentStatus": val_status,
+                "model_info": {
+                    "display_name": "FoodSafe Food-Image Gatekeeper",
+                    "architecture": "MobileNetV3-Small + YOLOv8n",
+                    "framework": "PyTorch / Ultralytics",
+                    "checkpoint": "yolov8n.pt & torchvision ImageNet-1k",
+                    "version": "v1.0",
+                    "task": "Food Validation (Food vs. Non-Food)",
+                    "supported_classes": ["Food", "Non-Food"],
+                    "confidence": food_val.get("confidence", 0.0),
+                    "separate_validation_model": False
+                }
             }
-        })
-        
-    # 3. Biryani Visual Quality & Food Safety Analysis
+        }), 200
+
+    # 2. Food Identification (Food is confirmed)
+    biryani_id_result = run_biryani_identification(cv_image)
+    is_biryani = biryani_id_result.get("is_biryani", False)
+    id_confidence = biryani_id_result.get("confidence", 0.0)
+    
+    # 3. Visual Quality & Irregularity Assessment (Independent of identification!)
     logger.info(f"[AI Service - Biryani] cv_image shape: {cv_image.shape}")
     visual_analysis = analyze_biryani_visual_quality(cv_image)
     
-    quality_score = visual_analysis.get("qualityScore", 85.0)
     defect_score = visual_analysis.get("defectScore", 0.0)
-    visual_assessment_status = visual_analysis.get("visualAssessmentStatus", "FRESH & APPETIZING")
-    quality_level = visual_analysis.get("qualityLevel", "HIGH")
+    visual_assessment_status = visual_analysis.get("visualAssessmentStatus", "NO_OBVIOUS_VISUAL_CONCERN")
+    quality_level = visual_analysis.get("qualityLevel", "STANDARD_APPEARANCE")
     visible_issues = visual_analysis.get("visibleIssues", [])
+    irregularities = visual_analysis.get("irregularities", [])
     positive_indicators = visual_analysis.get("positiveIndicators", [])
-    reason = visual_analysis.get("reason", "Biryani shows appealing visual characteristics.")
+    reason = visual_analysis.get("reason", "No obvious visual concern detected. This does not confirm food safety.")
     how_to_eat = visual_analysis.get("howToEat", [])
     limitations = visual_analysis.get("limitations", "")
+
+    detected_food_name = "Chicken Biryani" if is_biryani else (food_val.get("foodCategory") or "Food Dish")
+    food_category = "Biryani" if is_biryani else (food_val.get("foodCategory") or "Food")
     
-    logger.info(f"[AI Service - Biryani] Scores: quality={quality_score}, defect={defect_score}, status={visual_assessment_status}")
+    # 4. Accurate Inference Model Metadata (Bug 2 Fix)
+    if is_biryani and biryani_id_result.get("model_info"):
+        model_info = biryani_id_result["model_info"]
+    else:
+        model_info = {
+            "display_name": "FoodSafe Biryani Classifier (MobileNetV3-Small)" if is_biryani else "FoodSafe ImageNet Food Classifier",
+            "architecture": "MobileNetV3-Small",
+            "framework": "PyTorch (torch / torchvision)",
+            "checkpoint": "biryani_classifier.pth" if is_biryani else "torchvision.models.mobilenet_v3_small",
+            "version": "v1.0 (Epoch 8, Val F1: 96.4%)" if is_biryani else "ImageNet-1k",
+            "task": "Binary Biryani Classification (Biryani vs. Non-Biryani)" if is_biryani else "Food Categorization & Dish Recognition",
+            "supported_classes": ["biryani", "not_biryani"] if is_biryani else ["Food Categories"],
+            "confidence": round(id_confidence if is_biryani else food_val.get("confidence", 0.75), 2),
+            "separate_validation_model": True,
+            "food_validator": {
+                "display_name": "FoodSafe Food-Image Gatekeeper",
+                "architecture": "MobileNetV3-Small + YOLOv8n",
+                "framework": "PyTorch / Ultralytics",
+                "checkpoint": "yolov8n.pt & torchvision ImageNet-1k",
+                "task": "Optical Quality & Food/Non-Food Validation"
+            }
+        }
+
+    logger.info(f"[AI Service] Visual Analysis: status={visual_assessment_status}, defect={defect_score}, irregularities={len(irregularities)}")
     
     return jsonify({
         "success": True,
         "isFood": True,
+        "status": visual_assessment_status,
+        "message": reason,
         "data": {
-            "foodName": "Chicken Biryani",
-            "foodConfidence": round(confidence, 2) if confidence else 0.95,
-            "is_biryani": True,
+            "isFoodImage": True,
+            "foodName": detected_food_name,
+            "foodCategory": food_category,
+            "foodConfidence": round(id_confidence if is_biryani else food_val.get("confidence", 0.75), 2),
+            "is_biryani": is_biryani,
+            "model_info": model_info,
             "visualAssessmentStatus": visual_assessment_status,
-            "microbialSafetyRisk": "NOT_DETERMINABLE_FROM_RGB (See Scientific Disclaimer)",
-            "hygieneConfidence": round(confidence, 2) if confidence else 0.95,
-            "qualityScore": quality_score,
+            "status": visual_assessment_status,
+            "microbialSafetyRisk": "RGB_CANNOT_CONFIRM_SAFETY",
+            "hygieneConfidence": None,  # Food confidence is NEVER reused as a hygiene score
+            "qualityScore": None,       # Numerical hygiene scores removed; qualitative assessment displayed
             "defectScore": defect_score,
             "qualityLevel": quality_level,
             "visibleIssues": visible_issues,
+            "irregularities": irregularities,
             "positiveIndicators": positive_indicators,
             "reason": reason,
             "customerAssessment": {
@@ -232,6 +283,8 @@ def analyze():
             "limitations": limitations
         }
     })
+
+
 # -------------------------------------------------------------
 # Microbial Analysis Endpoint
 # -------------------------------------------------------------
@@ -360,10 +413,26 @@ def raw_analyze():
     if cv_image is None:
         return jsonify({"success": False, "message": "Failed to read image"}), 400
     
-    # 0. Image Quality Check
-    is_good, q_msg = assess_image_quality(cv_image)
-    if not is_good:
-        return jsonify({"success": False, "message": q_msg}), 400
+    # 0. Image Quality & Food Validation Check
+    food_val = validate_food_image(cv_image)
+    if food_val.get("status") == "LOW_IMAGE_QUALITY":
+        return jsonify({"success": False, "message": food_val.get("message")}), 400
+
+    if not food_val.get("isFoodImage", False):
+        val_status = food_val.get("status", "NOT_FOOD")
+        val_msg = food_val.get("message", "Food image not detected. Please upload a clear photo of food.")
+        return jsonify({
+            "success": True,
+            "isFood": False,
+            "status": val_status,
+            "data": {
+                "foodName": "Non-Food",
+                "foodConfidence": 0.0,
+                "status": val_status,
+                "message": val_msg,
+                "qualityStatus": val_status
+            }
+        })
         
     # 1. Preprocess
     img = preprocess_image(cv_image)
@@ -372,69 +441,35 @@ def raw_analyze():
     
     # 2. Food Identification
     food_name, food_confidence = classify_raw_food(img, cv_image)
-    
-    if food_name.lower() == 'non food':
-        return jsonify({
-            "success": True,
-            "isFood": False,
-            "data": {
-                "foodName": "Unknown",
-                "foodConfidence": food_confidence,
-                "message": "Food Not Detected. Please upload a clear image of food."
-            }
-        })
+    if food_name == 'Unknown' and food_val.get('foodCategory'):
+        food_name = food_val.get('foodCategory')
+        food_confidence = food_val.get('confidence', 0.70)
 
     # 3. Quality Assessment
     if food_name.lower() == 'biryani':
         visual_analysis = analyze_biryani_visual_quality(cv_image)
-        quality_status = visual_analysis.get("visualAssessmentStatus", "FRESH & APPETIZING")
-        quality_confidence = food_confidence
+        quality_status = visual_analysis.get("visualAssessmentStatus", "NO_OBVIOUS_VISUAL_CONCERN")
+        quality_confidence = None
         detected_indicators = visual_analysis.get("visibleIssues", [])
-        explanation = visual_analysis.get("reason", "")
-        visual_quality_score = visual_analysis.get("qualityScore", 85.0)
+        explanation = visual_analysis.get("reason", "No obvious visual concern detected. This does not confirm food safety.")
+        visual_quality_score = visual_analysis.get("qualityScore", None)
         defect_severity = "High" if visual_analysis.get("defectScore", 0) > 20 else "Low"
         defect_boxes = []
     else:
-        # General freshness check (for Rice, Bread, etc.)
-        # Using the new hygiene model if available, else fallback to openCV approach
-        if FOOD_HYGIENE_MODEL:
-            try:
-                rgb_image = cv2.cvtColor(cv_image, cv2.COLOR_BGR2RGB)
-                resized = cv2.resize(rgb_image, (224, 224))
-                img_array = resized.astype(np.float32)
-                img_array = (img_array / 127.5) - 1.0
-                img_array = np.expand_dims(img_array, axis=0)
-                
-                input_details = FOOD_HYGIENE_MODEL.get_input_details()
-                output_details = FOOD_HYGIENE_MODEL.get_output_details()
-                
-                FOOD_HYGIENE_MODEL.set_tensor(input_details[0]['index'], img_array)
-                FOOD_HYGIENE_MODEL.invoke()
-                
-                output_data = FOOD_HYGIENE_MODEL.get_tensor(output_details[0]['index'])
-                prediction_score = float(output_data[0][0])
-                
-                if prediction_score > 0.5:
-                    quality_status = "VISIBLY SPOILED"
-                    quality_confidence = prediction_score
-                    detected_indicators = ["Visible spoilage or contamination detected"]
-                    explanation = "The AI detected visual signs of spoilage or decay."
-                    visual_quality_score = 1.0
-                    defect_severity = "High"
-                    defect_boxes = []
-                else:
-                    quality_status = "FRESH"
-                    quality_confidence = 1.0 - prediction_score
-                    detected_indicators = []
-                    explanation = "Food appears fresh based on visual analysis."
-                    visual_quality_score = 5.0
-                    defect_severity = "Low"
-                    defect_boxes = []
-            except Exception as e:
-                logger.error(f"Hygiene model error: {e}")
-                quality_status, quality_confidence, detected_indicators, explanation, visual_quality_score, defect_severity, defect_boxes = assess_raw_quality(cv_image)
+        # General visual inspection (for Rice, Bread, etc.)
+        status_raw, _, detected_indicators, explanation_raw, _, defect_severity, defect_boxes = assess_raw_quality(cv_image)
+        if defect_severity == "High" or status_raw == "VISIBLY SPOILED":
+            quality_status = "POTENTIAL_VISUAL_CONCERN"
+            explanation = "Potential visual irregularity detected. Its cause cannot be confirmed from this image. Please inspect the food carefully."
+        elif defect_severity == "Medium":
+            quality_status = "POTENTIAL_VISUAL_CONCERN"
+            explanation = "Potential visual irregularity or surface imperfection detected. Physical inspection recommended."
         else:
-            quality_status, quality_confidence, detected_indicators, explanation, visual_quality_score, defect_severity, defect_boxes = assess_raw_quality(cv_image)
+            quality_status = "NO_OBVIOUS_VISUAL_CONCERN"
+            explanation = "No obvious visual concern detected. This does not confirm food safety."
+        quality_confidence = None
+        visual_quality_score = None
+
     
     return jsonify({
         "success": True,
@@ -544,10 +579,29 @@ def api_identify_biryani():
 
     try:
         file_bytes = file.read()
+        cv_img = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+        if cv_img is None:
+            return jsonify({"success": False, "message": "Failed to decode image"}), 400
+
+        # Validate food image first
+        food_val = validate_food_image(cv_img)
+        if not food_val.get("isFoodImage", False):
+            val_status = food_val.get("status", "NOT_FOOD")
+            val_msg = food_val.get("message", "Food image not detected. Please upload a clear photo of food.")
+            return jsonify({
+                "success": False,
+                "is_food": False,
+                "food": "non_food",
+                "is_biryani": False,
+                "confidence": 0.0,
+                "status": val_status,
+                "message": val_msg
+            }), 200
+
         if not run_biryani_identification:
             return jsonify({"success": False, "message": "Biryani identification adapter unavailable"}), 500
 
-        result = run_biryani_identification(file_bytes)
+        result = run_biryani_identification(cv_img)
         status_code = 200 if result.get("success", False) else (400 if not result.get("quality_passed", True) else 500)
         return jsonify(result), status_code
     except Exception as e:
@@ -587,17 +641,29 @@ def api_classify_biryani():
         if cv_img is None:
             return jsonify({"success": False, "message": "Failed to decode image"}), 400
 
-        # Assess basic quality
-        quality_passed, quality_msg = assess_image_quality(cv_img)
-        if not quality_passed:
+        # Assess basic quality & food detection
+        food_val = validate_food_image(cv_img)
+        if food_val.get("status") == "LOW_IMAGE_QUALITY":
             return jsonify({
                 "success": False,
+                "is_food": False,
                 "biryani_type": "Unknown",
                 "confidence": 0.0,
                 "evidence_quality": "low",
                 "status": "poor_quality_image",
-                "message": quality_msg
+                "message": food_val.get("message")
             }), 400
+
+        if not food_val.get("isFoodImage", False):
+            return jsonify({
+                "success": False,
+                "is_food": False,
+                "biryani_type": "Not Food",
+                "confidence": 0.0,
+                "evidence_quality": "none",
+                "status": food_val.get("status", "NOT_FOOD"),
+                "message": food_val.get("message", "Food image not detected. Please upload a clear photo of food.")
+            }), 200
 
         # Optional Stage-1 Screening (Phase 22)
         is_biryani_confirmed = True
@@ -624,20 +690,44 @@ def api_classify_biryani():
                 "status": "model_unavailable"
             }
 
-        # Visible quality metrics from biryani_analyzer
+        # Visible quality metrics from biryani_analyzer (only if confirmed biryani)
         quality_analysis = {}
-        try:
-            from food_analyzers.biryani_analyzer import analyze_biryani_visual_quality
-            quality_analysis = analyze_biryani_visual_quality(cv_img)
-        except Exception as e:
-            logger.warning(f"Visual quality analysis skipped: {e}")
+        if is_biryani_confirmed:
+            try:
+                from food_analyzers.biryani_analyzer import analyze_biryani_visual_quality
+                quality_analysis = analyze_biryani_visual_quality(cv_img)
+            except Exception as e:
+                logger.warning(f"Visual quality analysis skipped: {e}")
+
+        regional_model_info = {
+            "display_name": "FoodSafe 12-Class Regional Biryani Classifier",
+            "architecture": "MobileNetV3-Large",
+            "framework": "PyTorch (torch / torchvision)",
+            "checkpoint": "best_biryani_classifier.pth",
+            "version": "Regional v2.0 (Temperature Scaled)",
+            "task": "12-Class Regional Biryani Identification & Explainability",
+            "supported_classes": biryani_classifier_engine.class_names if biryani_classifier_engine else [],
+            "confidence": prediction_res.get("confidence", 0.0),
+            "separate_validation_model": True,
+            "food_validator": {
+                "display_name": "FoodSafe Food-Image Gatekeeper",
+                "architecture": "MobileNetV3-Small + YOLOv8n",
+                "framework": "PyTorch / Ultralytics",
+                "checkpoint": "yolov8n.pt & torchvision ImageNet-1k",
+                "task": "Optical Quality & Food/Non-Food Validation"
+            }
+        }
 
         response_payload = {
             "success": True,
+            "is_food": True,
+            "model_info": regional_model_info,
             **prediction_res,
             "visual_quality": quality_analysis
         }
         return jsonify(response_payload), 200
+
+
 
     except Exception as e:
         logger.error(f"Error in api_classify_biryani: {e}", exc_info=True)

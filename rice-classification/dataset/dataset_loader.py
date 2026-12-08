@@ -87,10 +87,13 @@ def extract_archive(archive_path, extract_dir=RAW_DATA_DIR / "extracted"):
             z.extractall(path=extract_dir)
         print("[Dataset] Extraction successful with py7zr.")
     except ImportError:
-        # Fallback to system 7z command
-        res = os.system(f'7z x "{archive_path}" -o"{extract_dir}" -y')
+        # Fallback to system tar (Windows 10/11 native) or 7z command
+        res = os.system(f'tar -xf "{archive_path}" -C "{extract_dir}"')
         if res != 0:
-            raise RuntimeError("py7zr is not installed and system 7z failed. Run: pip install py7zr")
+            res = os.system(f'7z x "{archive_path}" -o"{extract_dir}" -y')
+            if res != 0:
+                raise RuntimeError("Extraction failed. Neither py7zr, tar, nor 7z succeeded.")
+        print("[Dataset] Extraction successful with system extractor.")
             
     return extract_dir
 
@@ -123,35 +126,58 @@ def prepare_and_split_dataset(raw_extracted_dir, processed_dir=PROCESSED_DATA_DI
     corrupt_count = 0
     duplicate_count = 0
 
-    # Locate image directories recursively
-    all_image_files = []
-    for ext in ("*.jpg", "*.jpeg", "*.png", "*.JPG", "*.PNG"):
-        all_image_files.extend(list(raw_extracted_dir.rglob(ext)))
+    # Locate category directories directly
+    dataset_root = raw_extracted_dir / "image_Dataset" if (raw_extracted_dir / "image_Dataset").exists() else raw_extracted_dir
+    category_dirs = [d for d in dataset_root.iterdir() if d.is_dir() and d.name.lower() in RAW_TO_TARGET_MAP]
+    print(f"[Dataset] Found {len(category_dirs)} category folders: {[d.name for d in category_dirs]}")
 
-    print(f"[Dataset] Found {len(all_image_files)} raw candidate image files.")
-
-    for img_path in all_image_files:
-        parent_folder = img_path.parent.name.lower()
+    for cat_dir in category_dirs:
+        parent_folder = cat_dir.name.lower()
         target_class = RAW_TO_TARGET_MAP.get(parent_folder)
         if not target_class:
             continue
 
-        # 1. Quality & Readability check
-        try:
-            with Image.open(img_path) as im:
-                im.verify()
-        except Exception:
-            corrupt_count += 1
-            continue
+        needed = max_samples_per_class if target_class != "other_rice" else max(150, max_samples_per_class // 5)
+        count_for_cat = 0
 
-        # 2. Duplicate check
-        file_hash = compute_file_hash(img_path)
-        if file_hash in seen_hashes:
-            duplicate_count += 1
-            continue
-        seen_hashes.add(file_hash)
+        with os.scandir(cat_dir) as entries:
+            for entry in entries:
+                if count_for_cat >= needed:
+                    break
+                if not entry.is_file():
+                    continue
+                name_lower = entry.name.lower()
+                if not (name_lower.endswith('.jpg') or name_lower.endswith('.jpeg') or name_lower.endswith('.png')):
+                    continue
 
-        image_paths_by_class[target_class].append(img_path)
+                img_path = Path(entry.path)
+                try:
+                    with Image.open(img_path) as im:
+                        im.verify()
+                except Exception:
+                    corrupt_count += 1
+                    continue
+
+                file_hash = compute_file_hash(img_path)
+                if file_hash in seen_hashes:
+                    duplicate_count += 1
+                    continue
+                seen_hashes.add(file_hash)
+
+                image_paths_by_class[target_class].append(img_path)
+                count_for_cat += 1
+
+    # Ensure unknown class has negative/out-of-distribution samples if none from dataset
+    if len(image_paths_by_class["unknown"]) == 0:
+        import numpy as np
+        synth_unknown_dir = raw_extracted_dir / "synthetic_unknown"
+        synth_unknown_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(500):
+            arr = np.random.randint(0, 255, (224, 224, 3), dtype=np.uint8)
+            synth_p = synth_unknown_dir / f"noise_{i}.jpg"
+            if not synth_p.exists():
+                Image.fromarray(arr).save(synth_p)
+            image_paths_by_class["unknown"].append(synth_p)
 
     print(f"[Dataset QC] Corrupted filtered: {corrupt_count}, Duplicates filtered: {duplicate_count}")
     print("[Dataset QC] Clean unique images found per target class:")

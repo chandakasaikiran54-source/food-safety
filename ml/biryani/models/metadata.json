@@ -1,0 +1,76 @@
+{
+  "task": "12-Class Regional Biryani Style Classifier",
+  "architecture": "efficientnet_b0 (ImageNet pretrained, float16 TFLite quantized)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "preprocessing": "(pixel_float32 / 127.5) - 1.0",
+  "classes": [
+    "ambur",
+    "awadhi",
+    "bombay",
+    "dindigul",
+    "donne",
+    "hyderabadi",
+    "kashmiri",
+    "kolkata",
+    "malabar",
+    "mughlai",
+    "sindhi",
+    "thalassery"
+  ],
+  "confidence_threshold": 0.58,
+  "tflite_model": "regional_biryani.tflite",
+  "tflite_size_bytes": 8588944,
+  "tflite_sha256": "dd26f53934eda4e943cf965777c7bd817f44dcc2a743c13e49dee9094e5e629f",
+  "training_device": "xpu:0 (Intel(R) Graphics, driver=unknown)",
+  "dataset_source": "IIIT Hyderabad 'How Does India Cook Biryani?' (12 regional styles, strict video-level split)",
+  "covered_styles": 12,
+  "untrained_requested_style": "Andhra Biryani (insufficient verified dataset; mapped to Unknown / Other when low-confidence)",
+  "split_counts": {
+    "train": {
+      "ambur": 68,
+      "bombay": 78,
+      "dindigul": 63,
+      "donne": 72,
+      "hyderabadi": 78,
+      "kashmiri": 86,
+      "kolkata": 84,
+      "awadhi": 77,
+      "malabar": 78,
+      "mughlai": 80,
+      "sindhi": 86,
+      "thalassery": 80
+    },
+    "validation": {
+      "bombay": 13,
+      "dindigul": 10,
+      "ambur": 14,
+      "hyderabadi": 11,
+      "kolkata": 8,
+      "kashmiri": 12,
+      "donne": 9,
+      "awadhi": 12,
+      "malabar": 11,
+      "sindhi": 10,
+      "mughlai": 10,
+      "thalassery": 13
+    },
+    "test": {
+      "ambur": 21,
+      "bombay": 12,
+      "dindigul": 25,
+      "donne": 21,
+      "hyderabadi": 18,
+      "kashmiri": 24,
+      "kolkata": 28,
+      "awadhi": 25,
+      "malabar": 25,
+      "mughlai": 26,
+      "sindhi": 12,
+      "thalassery": 24
+    }
+  }
+}

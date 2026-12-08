@@ -10,6 +10,9 @@ import torch.nn.functional as F
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+AI_SERVICE_DIR = BASE_DIR.parent / "ai-service"
+if str(AI_SERVICE_DIR) not in sys.path:
+    sys.path.insert(0, str(AI_SERVICE_DIR))
 
 from config.biryani_config import (
     CHECKPOINT_PATH, IMAGE_SIZE,
@@ -57,12 +60,12 @@ class BiryaniInferenceEngine:
             logger.error(f"Failed to load Biryani model: {e}")
             self.model = None
 
-    def predict(self, image_input):
+    def predict(self, image_input, skip_food_validation=False):
         """
         Runs the food identification pipeline:
         1. Decode and Quality Assessment
         2. Food Identifier (Biryani Classifier)
-        3. Returns strictly formatted response with confidence thresholds
+        3. Returns strictly formatted response with confidence thresholds and model metadata
         """
         # 1. Decode to CV2 numpy for quality assessment
         cv_img = None
@@ -109,9 +112,39 @@ class BiryaniInferenceEngine:
                 "is_biryani": False,
                 "confidence": 0.0,
                 "quality_passed": False,
+                "status": "LOW_IMAGE_QUALITY",
                 "message": q_msg,
                 "quality_metrics": q_metrics
             }
+
+        # 2b. Food-Image Validation (Strict rejection of non-food, selfies, objects)
+        if not skip_food_validation:
+            try:
+                from food_validator import validate_food_image
+                food_val = validate_food_image(cv_img, check_biryani_fallback=False)
+                if not food_val.get("isFoodImage", False):
+                    return {
+                        "success": False,
+                        "food": "non_food",
+                        "is_biryani": False,
+                        "confidence": food_val.get("confidence", 0.0),
+                        "quality_passed": True,
+                        "status": food_val.get("status", "NOT_FOOD"),
+                        "message": food_val.get("message", "Food image not detected. Please upload a clear photo of food."),
+                        "model_info": {
+                            "display_name": "FoodSafe Food-Image Gatekeeper",
+                            "architecture": "MobileNetV3-Small + YOLOv8n",
+                            "framework": "PyTorch / Ultralytics",
+                            "checkpoint": "yolov8n.pt & torchvision ImageNet-1k",
+                            "version": "v1.0",
+                            "task": "Food Validation (Food vs. Non-Food)",
+                            "supported_classes": ["Food", "Non-Food"],
+                            "confidence": food_val.get("confidence", 0.0),
+                            "separate_validation_model": False
+                        }
+                    }
+            except Exception as e:
+                logger.warning(f"Food validation check skipped in biryani engine: {e}")
 
         if self.model is None:
             self.load_model()
@@ -136,6 +169,25 @@ class BiryaniInferenceEngine:
 
             logger.info(f"[Biryani Inference] p_biryani: {p_biryani:.4f}, p_other: {p_other:.4f}")
 
+            model_info = {
+                "display_name": "FoodSafe Biryani Classifier (MobileNetV3-Small)",
+                "architecture": "MobileNetV3-Small",
+                "framework": "PyTorch (torch / torchvision)",
+                "checkpoint": str(Path(self.checkpoint_path).name),
+                "version": "v1.0 (Epoch 8, Val F1: 96.4%)",
+                "task": "Binary Biryani Classification (Biryani vs. Non-Biryani)",
+                "supported_classes": ["biryani", "not_biryani"],
+                "confidence": round(p_biryani if p_biryani >= BIRYANI_CONFIDENCE_THRESHOLD else p_other, 2),
+                "separate_validation_model": True,
+                "food_validator": {
+                    "display_name": "FoodSafe Food-Image Gatekeeper",
+                    "architecture": "MobileNetV3-Small + YOLOv8n",
+                    "framework": "PyTorch / Ultralytics",
+                    "checkpoint": "yolov8n.pt & torchvision ImageNet-1k",
+                    "task": "Optical Quality & Food/Non-Food Validation"
+                }
+            }
+
             # 4. Threshold Logic
             if p_biryani >= BIRYANI_CONFIDENCE_THRESHOLD:
                 return {
@@ -145,6 +197,7 @@ class BiryaniInferenceEngine:
                     "confidence": round(p_biryani, 2),
                     "quality_passed": True,
                     "message": "Biryani successfully identified.",
+                    "model_info": model_info,
                     "biryani_specific_analysis": {
                         "food_category": "Biryani (Rice & Spiced Delicacy)",
                         "identification_confidence": round(p_biryani, 2),
@@ -158,7 +211,8 @@ class BiryaniInferenceEngine:
                     "is_biryani": False,
                     "confidence": round(p_other, 2),
                     "quality_passed": True,
-                    "message": "Food identified as non-Biryani dish."
+                    "message": "Food identified as non-Biryani dish.",
+                    "model_info": model_info
                 }
             else:
                 # Ambiguous / Low confidence zone (between 0.35 and 0.65)
@@ -168,7 +222,8 @@ class BiryaniInferenceEngine:
                     "is_biryani": False,
                     "confidence": round(max(p_biryani, p_other), 2),
                     "quality_passed": True,
-                    "message": "Confidence insufficient to conclusively identify dish. Please upload a clearer photo."
+                    "message": "Confidence insufficient to conclusively identify dish. Please upload a clearer photo.",
+                    "model_info": model_info
                 }
         except Exception as e:
             logger.error(f"Inference error: {e}", exc_info=True)
@@ -189,7 +244,8 @@ def get_biryani_inference_engine():
         _ENGINE_INSTANCE = BiryaniInferenceEngine()
     return _ENGINE_INSTANCE
 
-def identify_biryani(image_input):
+def identify_biryani(image_input, skip_food_validation=False):
     """Stand-alone entrypoint for external callers."""
     engine = get_biryani_inference_engine()
-    return engine.predict(image_input)
+    return engine.predict(image_input, skip_food_validation=skip_food_validation)
+

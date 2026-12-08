@@ -137,10 +137,11 @@ class TwoStagePipelineTests(unittest.TestCase):
                 self.assertIsNotNone(st2)
                 if sc.get("id") in (5, 6) or any(tok in sc.get("case", "") for tok in ("Vegetable biryani", "Fried rice")):
                     # Preserved untouched biryani_classifier.tflite has binary decision boundary (threshold=0.945);
-                    # assert genuine model output and rice-eligibility consistency rather than altering the preserved model
+                    # extended Stage-2b variant classifier also elevates rice dishes (e.g. vegetable biryani / fried rice).
                     self.assertIn(st2["prediction"], ("Biryani", "Other Food"))
                     self.assertIsInstance(st2["confidence"], float)
-                    self.assertIs(payload.get("riceAnalysisEligible"), st2["prediction"] == "Biryani")
+                    expected_rice = (st2["prediction"] == "Biryani") or bool((payload["data"].get("biryaniVariant") or {}).get("is_rice_dish"))
+                    self.assertIs(payload.get("riceAnalysisEligible"), expected_rice)
                 elif sc.get("expected_stage2") == "Biryani":
                     self.assertEqual(st2["prediction"], "Biryani", f"{sc['case']} expected Biryani: {st2}")
                     self.assertIs(payload.get("riceAnalysisEligible"), True)

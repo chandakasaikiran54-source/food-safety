@@ -1,0 +1,7 @@
+{
+  "cooked_test_acc": 0.7091,
+  "cooked_test_macro_f1": 0.5388,
+  "raw_test_acc": 0.978,
+  "raw_test_macro_f1": 0.9804,
+  "scientific_warning": "Raw milled grain accuracy reflects isolated laboratory backgrounds and is NEVER used to claim cooked rice accuracy."
+}

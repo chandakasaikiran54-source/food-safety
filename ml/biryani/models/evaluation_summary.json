@@ -1,0 +1,690 @@
+{
+  "task": "12-Class Regional Biryani Style Classifier",
+  "hardware": {
+    "adapter_name": "Intel(R) Graphics",
+    "driver_version": "unknown",
+    "total_memory_mb": 8041,
+    "torch_version": "2.15.0+xpu",
+    "keras_version": "3.15.1",
+    "device": "xpu:0"
+  },
+  "architecture_comparison": [
+    {
+      "architecture": "mobilenet_v2",
+      "supported": true,
+      "best_epoch": 16,
+      "val_acc": 0.3158,
+      "val_macro_f1": 0.286,
+      "val_loss": 3.6939,
+      "composite_score": 0.2964,
+      "best_keras": "C:\\Users\\chand\\Music\\main project\\foodsafe-ai\\ml\\biryani\\models\\ckpt_mobilenet_v2\\best.keras"
+    },
+    {
+      "architecture": "efficientnet_b0",
+      "supported": true,
+      "best_epoch": 7,
+      "val_acc": 0.3684,
+      "val_macro_f1": 0.3634,
+      "val_loss": 2.5353,
+      "composite_score": 0.3651,
+      "best_keras": "C:\\Users\\chand\\Music\\main project\\foodsafe-ai\\ml\\biryani\\models\\ckpt_efficientnet_b0\\best.keras"
+    }
+  ],
+  "selected_architecture": "efficientnet_b0",
+  "best_epoch": 7,
+  "confidence_calibration": {
+    "threshold": 0.58,
+    "val_accepted_acc": 0.4783,
+    "val_coverage": 0.5188,
+    "score": 0.4361
+  },
+  "export_parity_max_diff": 0.00621,
+  "dataset_splits": {
+    "train": 930,
+    "val": 133,
+    "test": 261
+  },
+  "test_metrics": {
+    "accuracy": 0.2414,
+    "macro_f1": 0.2233,
+    "weighted_f1": 0.2322,
+    "thresholded_coverage": 0.5747,
+    "thresholded_accuracy": 0.2733,
+    "per_class": {
+      "ambur": {
+        "precision": 0.4667,
+        "recall": 0.3333,
+        "f1": 0.3889,
+        "support": 21
+      },
+      "awadhi": {
+        "precision": 0.3,
+        "recall": 0.12,
+        "f1": 0.1714,
+        "support": 25
+      },
+      "bombay": {
+        "precision": 0.2,
+        "recall": 0.0833,
+        "f1": 0.1176,
+        "support": 12
+      },
+      "dindigul": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 25
+      },
+      "donne": {
+        "precision": 0.32,
+        "recall": 0.381,
+        "f1": 0.3478,
+        "support": 21
+      },
+      "hyderabadi": {
+        "precision": 0.1667,
+        "recall": 0.1667,
+        "f1": 0.1667,
+        "support": 18
+      },
+      "kashmiri": {
+        "precision": 0.2647,
+        "recall": 0.375,
+        "f1": 0.3103,
+        "support": 24
+      },
+      "kolkata": {
+        "precision": 0.6,
+        "recall": 0.2143,
+        "f1": 0.3158,
+        "support": 28
+      },
+      "malabar": {
+        "precision": 0.3415,
+        "recall": 0.56,
+        "f1": 0.4242,
+        "support": 25
+      },
+      "mughlai": {
+        "precision": 0.1818,
+        "recall": 0.3077,
+        "f1": 0.2286,
+        "support": 26
+      },
+      "sindhi": {
+        "precision": 0.0909,
+        "recall": 0.1667,
+        "f1": 0.1176,
+        "support": 12
+      },
+      "thalassery": {
+        "precision": 0.1,
+        "recall": 0.0833,
+        "f1": 0.0909,
+        "support": 24
+      }
+    },
+    "confusion_matrix": [
+      [
+        7,
+        0,
+        0,
+        7,
+        1,
+        2,
+        0,
+        0,
+        2,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        3,
+        0,
+        0,
+        1,
+        1,
+        12,
+        0,
+        0,
+        3,
+        5,
+        0
+      ],
+      [
+        0,
+        3,
+        1,
+        0,
+        0,
+        1,
+        2,
+        0,
+        0,
+        3,
+        2,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        10,
+        1,
+        6,
+        0,
+        0,
+        2,
+        0,
+        5
+      ],
+      [
+        1,
+        0,
+        0,
+        7,
+        8,
+        1,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        1,
+        0,
+        0,
+        3,
+        0,
+        2,
+        0,
+        6,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        9,
+        0,
+        0,
+        11,
+        2,
+        0
+      ],
+      [
+        0,
+        2,
+        2,
+        0,
+        1,
+        2,
+        1,
+        6,
+        5,
+        6,
+        1,
+        2
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        14,
+        0,
+        2,
+        7
+      ],
+      [
+        2,
+        0,
+        0,
+        0,
+        1,
+        6,
+        2,
+        0,
+        0,
+        8,
+        6,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        6,
+        0,
+        2,
+        1
+      ],
+      [
+        3,
+        0,
+        0,
+        2,
+        1,
+        0,
+        1,
+        2,
+        10,
+        3,
+        0,
+        2
+      ]
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n       ambur     0.4667    0.3333    0.3889        21\n      awadhi     0.3000    0.1200    0.1714        25\n      bombay     0.2000    0.0833    0.1176        12\n    dindigul     0.0000    0.0000    0.0000        25\n       donne     0.3200    0.3810    0.3478        21\n  hyderabadi     0.1667    0.1667    0.1667        18\n    kashmiri     0.2647    0.3750    0.3103        24\n     kolkata     0.6000    0.2143    0.3158        28\n     malabar     0.3415    0.5600    0.4242        25\n     mughlai     0.1818    0.3077    0.2286        26\n      sindhi     0.0909    0.1667    0.1176        12\n  thalassery     0.1000    0.0833    0.0909        24\n\n    accuracy                         0.2414       261\n   macro avg     0.2527    0.2326    0.2233       261\nweighted avg     0.2656    0.2414    0.2322       261\n"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "stage": "frozen_head",
+      "lr": 0.0009,
+      "train_loss": 2.2023,
+      "train_acc": 0.2462,
+      "val_loss": 2.1245,
+      "val_acc": 0.2331,
+      "val_macro_f1": 0.2134,
+      "val_weighted_f1": 0.2195,
+      "seconds": 16.9,
+      "saved_best": true
+    },
+    {
+      "epoch": 2,
+      "stage": "frozen_head",
+      "lr": 0.0009,
+      "train_loss": 1.4473,
+      "train_acc": 0.5634,
+      "val_loss": 2.023,
+      "val_acc": 0.2932,
+      "val_macro_f1": 0.29,
+      "val_weighted_f1": 0.2878,
+      "seconds": 14.1,
+      "saved_best": true
+    },
+    {
+      "epoch": 3,
+      "stage": "frozen_head",
+      "lr": 0.0009,
+      "train_loss": 1.0716,
+      "train_acc": 0.6925,
+      "val_loss": 2.0217,
+      "val_acc": 0.3158,
+      "val_macro_f1": 0.3015,
+      "val_weighted_f1": 0.3046,
+      "seconds": 14.0,
+      "saved_best": true
+    },
+    {
+      "epoch": 4,
+      "stage": "frozen_head",
+      "lr": 0.0009,
+      "train_loss": 0.8451,
+      "train_acc": 0.7645,
+      "val_loss": 2.1193,
+      "val_acc": 0.3158,
+      "val_macro_f1": 0.2981,
+      "val_weighted_f1": 0.3009,
+      "seconds": 14.0,
+      "saved_best": false
+    },
+    {
+      "epoch": 5,
+      "stage": "finetune",
+      "lr": 0.00015,
+      "train_loss": 0.7669,
+      "train_acc": 0.7656,
+      "val_loss": 2.2316,
+      "val_acc": 0.3308,
+      "val_macro_f1": 0.3306,
+      "val_weighted_f1": 0.3249,
+      "seconds": 16.1,
+      "saved_best": true
+    },
+    {
+      "epoch": 6,
+      "stage": "finetune",
+      "lr": 0.00015,
+      "train_loss": 0.4841,
+      "train_acc": 0.8559,
+      "val_loss": 2.5217,
+      "val_acc": 0.3308,
+      "val_macro_f1": 0.3129,
+      "val_weighted_f1": 0.3055,
+      "seconds": 14.6,
+      "saved_best": false
+    },
+    {
+      "epoch": 7,
+      "stage": "finetune",
+      "lr": 0.00015,
+      "train_loss": 0.3379,
+      "train_acc": 0.8978,
+      "val_loss": 2.5353,
+      "val_acc": 0.3684,
+      "val_macro_f1": 0.3634,
+      "val_weighted_f1": 0.3608,
+      "seconds": 15.5,
+      "saved_best": true
+    },
+    {
+      "epoch": 8,
+      "stage": "finetune",
+      "lr": 0.00015,
+      "train_loss": 0.2169,
+      "train_acc": 0.9452,
+      "val_loss": 2.9449,
+      "val_acc": 0.2932,
+      "val_macro_f1": 0.2949,
+      "val_weighted_f1": 0.2866,
+      "seconds": 14.2,
+      "saved_best": false
+    },
+    {
+      "epoch": 9,
+      "stage": "finetune",
+      "lr": 0.00015,
+      "train_loss": 0.1668,
+      "train_acc": 0.9677,
+      "val_loss": 3.2307,
+      "val_acc": 0.3308,
+      "val_macro_f1": 0.3158,
+      "val_weighted_f1": 0.3038,
+      "seconds": 15.9,
+      "saved_best": false
+    },
+    {
+      "epoch": 10,
+      "stage": "finetune",
+      "lr": 7.5e-05,
+      "train_loss": 0.1242,
+      "train_acc": 0.9677,
+      "val_loss": 3.1379,
+      "val_acc": 0.3459,
+      "val_macro_f1": 0.334,
+      "val_weighted_f1": 0.3278,
+      "seconds": 15.5,
+      "saved_best": false
+    },
+    {
+      "epoch": 11,
+      "stage": "finetune",
+      "lr": 7.5e-05,
+      "train_loss": 0.1106,
+      "train_acc": 0.9742,
+      "val_loss": 3.1524,
+      "val_acc": 0.3383,
+      "val_macro_f1": 0.327,
+      "val_weighted_f1": 0.323,
+      "seconds": 15.4,
+      "saved_best": false
+    },
+    {
+      "epoch": 12,
+      "stage": "finetune",
+      "lr": 7.5e-05,
+      "train_loss": 0.0686,
+      "train_acc": 0.986,
+      "val_loss": 3.2938,
+      "val_acc": 0.3308,
+      "val_macro_f1": 0.3222,
+      "val_weighted_f1": 0.3156,
+      "seconds": 15.0,
+      "saved_best": false
+    }
+  ],
+  "elapsed_seconds": 486.22,
+  "independent_still_photo_eval": {
+    "available": true,
+    "in_domain_still_count": 101,
+    "in_domain_still_accuracy": 0.1386,
+    "in_domain_still_macro_f1": 0.1072,
+    "andhra_ood_samples": [
+      {
+        "pred": "mughlai",
+        "conf": 0.6791,
+        "below_thr": false,
+        "file": "andhra_cc_00.jpg"
+      },
+      {
+        "pred": "sindhi",
+        "conf": 0.5051,
+        "below_thr": true,
+        "file": "andhra_cc_01.jpg"
+      },
+      {
+        "pred": "kolkata",
+        "conf": 0.3617,
+        "below_thr": true,
+        "file": "andhra_cc_02.jpg"
+      },
+      {
+        "pred": "hyderabadi",
+        "conf": 0.3291,
+        "below_thr": true,
+        "file": "andhra_cc_03.jpg"
+      },
+      {
+        "pred": "sindhi",
+        "conf": 0.7329,
+        "below_thr": false,
+        "file": "andhra_cc_04.jpg"
+      },
+      {
+        "pred": "malabar",
+        "conf": 0.4974,
+        "below_thr": true,
+        "file": "andhra_cc_05.jpg"
+      },
+      {
+        "pred": "donne",
+        "conf": 0.7008,
+        "below_thr": false,
+        "file": "andhra_cc_06.jpg"
+      },
+      {
+        "pred": "hyderabadi",
+        "conf": 0.4865,
+        "below_thr": true,
+        "file": "andhra_cc_07.jpg"
+      },
+      {
+        "pred": "thalassery",
+        "conf": 0.8363,
+        "below_thr": false,
+        "file": "andhra_cc_08.jpg"
+      },
+      {
+        "pred": "donne",
+        "conf": 0.3052,
+        "below_thr": true,
+        "file": "andhra_cc_09.jpg"
+      },
+      {
+        "pred": "hyderabadi",
+        "conf": 0.5206,
+        "below_thr": true,
+        "file": "andhra_cc_10.jpg"
+      },
+      {
+        "pred": "donne",
+        "conf": 0.4702,
+        "below_thr": true,
+        "file": "andhra_cc_11.jpg"
+      }
+    ],
+    "sample_predictions": [
+      {
+        "true": "ambur",
+        "pred": "kashmiri",
+        "conf": 0.5329,
+        "file": "ambur_cc_00.jpg"
+      },
+      {
+        "true": "ambur",
+        "pred": "donne",
+        "conf": 0.6293,
+        "file": "ambur_cc_01.jpg"
+      },
+      {
+        "true": "ambur",
+        "pred": "donne",
+        "conf": 0.4157,
+        "file": "ambur_cc_02.jpg"
+      },
+      {
+        "true": "ambur",
+        "pred": "bombay",
+        "conf": 0.7688,
+        "file": "ambur_cc_03.jpg"
+      },
+      {
+        "true": "ambur",
+        "pred": "kashmiri",
+        "conf": 0.2868,
+        "file": "ambur_cc_04.jpg"
+      },
+      {
+        "true": "ambur",
+        "pred": "malabar",
+        "conf": 0.5545,
+        "file": "ambur_cc_05.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "mughlai",
+        "conf": 0.786,
+        "file": "awadhi_cc_00.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "bombay",
+        "conf": 0.3916,
+        "file": "awadhi_cc_01.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "donne",
+        "conf": 0.5166,
+        "file": "awadhi_cc_02.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "bombay",
+        "conf": 0.3339,
+        "file": "awadhi_cc_03.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "kashmiri",
+        "conf": 0.2492,
+        "file": "awadhi_cc_04.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "sindhi",
+        "conf": 0.3311,
+        "file": "awadhi_cc_05.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "donne",
+        "conf": 0.9616,
+        "file": "awadhi_cc_06.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "mughlai",
+        "conf": 0.8002,
+        "file": "awadhi_cc_07.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "sindhi",
+        "conf": 0.8081,
+        "file": "awadhi_cc_08.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "hyderabadi",
+        "conf": 0.9745,
+        "file": "awadhi_cc_09.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "mughlai",
+        "conf": 0.4453,
+        "file": "awadhi_cc_10.jpg"
+      },
+      {
+        "true": "awadhi",
+        "pred": "malabar",
+        "conf": 0.9888,
+        "file": "awadhi_cc_11.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "mughlai",
+        "conf": 0.9281,
+        "file": "bombay_cc_00.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "bombay",
+        "conf": 0.3916,
+        "file": "bombay_cc_01.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "bombay",
+        "conf": 0.231,
+        "file": "bombay_cc_02.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "hyderabadi",
+        "conf": 0.33,
+        "file": "bombay_cc_03.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "sindhi",
+        "conf": 0.3906,
+        "file": "bombay_cc_04.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "kolkata",
+        "conf": 0.5722,
+        "file": "bombay_cc_05.jpg"
+      },
+      {
+        "true": "bombay",
+        "pred": "sindhi",
+        "conf": 0.4259,
+        "file": "bombay_cc_06.jpg"
+      }
+    ]
+  }
+}

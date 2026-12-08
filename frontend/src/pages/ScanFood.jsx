@@ -8,6 +8,7 @@ const ScanFood = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [servingWeight, setServingWeight] = useState(250);
   const [error, setError] = useState('');
   const [cameraLoading, setCameraLoading] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
@@ -139,6 +140,7 @@ const ScanFood = () => {
 
     const formData = new FormData();
     formData.append('image', file);
+    formData.append('serving_weight_g', String(servingWeight));
 
     try {
       const res = await api.post('/scans/analyze', formData);
@@ -176,15 +178,31 @@ const ScanFood = () => {
       <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: '400px', justifyContent: 'center' }}>
         
         {loading ? (
-          <div className="text-center">
-            <FiRefreshCw size={48} color="var(--primary-color)" style={{ animation: 'spin 2s linear infinite', marginBottom: '16px' }} />
+          <div className="text-center" style={{ padding: '20px' }}>
+            <FiRefreshCw size={48} color="var(--primary-color)" style={{ animation: 'spin 1.4s linear infinite', marginBottom: '16px' }} />
             <style>{`@keyframes spin { 100% { transform: rotate(360deg); } }`}</style>
-            <h3>Analyzing your food...</h3>
-            <p style={{ color: '#cbd5e1', marginTop: '8px' }}>Please wait while our AI visual assessment runs.</p>
+            <h3>Running Multi-Stage FoodSafe AI Analysis...</h3>
+            <p style={{ color: '#cbd5e1', marginTop: '8px', fontSize: '0.92rem' }}>
+              Stage 1 Food Validation → Dish &amp; Regional Biryani Classification → Rice Watershed &amp; Nutrition Estimation
+            </p>
           </div>
         ) : imagePreview ? (
           <div style={{ width: '100%', textAlign: 'center' }}>
-            <img src={imagePreview} alt="Captured food" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '8px', marginBottom: '24px' }} />
+            <img src={imagePreview} alt="Captured food" style={{ maxWidth: '100%', maxHeight: '360px', borderRadius: '8px', marginBottom: '16px' }} />
+            <div style={{ marginBottom: '18px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Estimated Serving:</span>
+              {[100, 250, 350, 500].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  className={`btn ${servingWeight === w ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ padding: '4px 10px', fontSize: '0.82rem' }}
+                  onClick={() => setServingWeight(w)}
+                >
+                  {w}g
+                </button>
+              ))}
+            </div>
             <div className="flex justify-center gap-4">
               <button className="btn btn-secondary" onClick={handleRetake} disabled={loading}>Retake</button>
               <button className="btn btn-primary" onClick={handleAnalyze} disabled={loading}>Analyze Food</button>

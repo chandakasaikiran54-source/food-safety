@@ -1,0 +1,55 @@
+{
+  "task": "Cooked Rice Variety Classifier",
+  "architecture": "efficientnet_b0 (ImageNet pretrained, float16 TFLite quantized)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "preprocessing": "(pixel_float32 / 127.5) - 1.0",
+  "classes": [
+    "basmati_cooked",
+    "jeera_rice",
+    "other_cooked_rice",
+    "seeraga_samba_cooked"
+  ],
+  "confidence_threshold": 0.8,
+  "tflite_model": "cooked_rice_variety.tflite",
+  "tflite_size_bytes": 8584960,
+  "tflite_sha256": "80211f51b48a9b0a246a79b6a513448df9eb718fe53237ffc2da718109d99179",
+  "training_device": "xpu:0 (Intel(R) Graphics, driver=unknown)",
+  "cooked_dataset_audit": {
+    "split_counts": {
+      "train": {
+        "basmati_cooked": 320,
+        "seeraga_samba_cooked": 315,
+        "other_cooked_rice": 168,
+        "jeera_rice": 37
+      },
+      "val": {
+        "basmati_cooked": 79,
+        "seeraga_samba_cooked": 53,
+        "other_cooked_rice": 36,
+        "jeera_rice": 9
+      },
+      "test": {
+        "basmati_cooked": 89,
+        "seeraga_samba_cooked": 88,
+        "other_cooked_rice": 36,
+        "jeera_rice": 7
+      }
+    },
+    "probe_counts": {
+      "basmati_cc": 58,
+      "seeraga_samba_cc": 50,
+      "jeera_rice": 60,
+      "sona_masoori_cooked": 1,
+      "ponni_cooked": 0
+    },
+    "missing_cooked_cultivar_datasets": [
+      "sona_masoori_cooked",
+      "ponni_cooked"
+    ],
+    "note": "Raw milled grain dataset is NEVER mixed into cooked training or reported as cooked accuracy."
+  }
+}

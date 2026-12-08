@@ -1,0 +1,25 @@
+{
+  "task": "Raw Milled Rice Grain Benchmark (Isolated from Cooked Evaluation)",
+  "architecture": "mobilenet_v2 (ImageNet pretrained, float16 TFLite quantized)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "preprocessing": "(pixel_float32 / 127.5) - 1.0",
+  "classes": [
+    "arborio",
+    "basmati",
+    "ipsala",
+    "jasmine",
+    "jhili",
+    "karacadag"
+  ],
+  "confidence_threshold": 0.8,
+  "tflite_model": "raw_rice_variety.tflite",
+  "tflite_size_bytes": 4958012,
+  "tflite_sha256": "bc41db72695a546dc7c3f7fe0f1484c4f7e3713f9b5678d3ecae54d8dc31ebc4",
+  "training_device": "xpu:0 (Intel(R) Graphics, driver=unknown)",
+  "domain": "RAW_MILLED_GRAINS_ONLY",
+  "source": "Mendeley DOI 10.17632/c5y6gjwdzh.1"
+}
