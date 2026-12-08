@@ -87,7 +87,15 @@ const BiryaniUploadCard = ({ compact = false }) => {
       const response = await api.post('/biryani/predict', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      if (!response.data || response.data.success === false || !response.data.prediction) {
+      if (!response.data || response.data.success === false) {
+        setError(response.data?.message || 'Prediction service did not return a valid result.');
+        return;
+      }
+      if (response.data.isFood === false) {
+        setResult(response.data);
+        return;
+      }
+      if (!response.data.prediction) {
         setError(response.data?.message || 'Prediction service did not return a valid result.');
         return;
       }
@@ -264,7 +272,42 @@ const BiryaniUploadCard = ({ compact = false }) => {
         </div>
       </form>
 
-      {result && (
+      {result && result.isFood === false && (
+        <div
+          data-testid="stage1-rejection"
+          role="status"
+          style={{
+            marginTop: '24px',
+            padding: '22px',
+            borderRadius: '12px',
+            backgroundColor: result.status === 'NOT_FOOD' ? 'rgba(127, 29, 29, 0.25)' : 'rgba(120, 53, 15, 0.25)',
+            border: `1px solid ${result.status === 'NOT_FOOD' ? 'rgba(239, 68, 68, 0.55)' : 'rgba(245, 158, 11, 0.55)'}`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+            <FiAlertCircle
+              size={28}
+              style={{ color: result.status === 'NOT_FOOD' ? '#f87171' : '#fbbf24', flexShrink: 0 }}
+            />
+            <div>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', display: 'block' }}>
+                Stage 1 Gatekeeper ({result.status || 'REJECTED'})
+              </span>
+              <h3
+                data-testid="rejection-message"
+                style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: result.status === 'NOT_FOOD' ? '#fecaca' : '#fde68a' }}
+              >
+                {result.message}
+              </h3>
+            </div>
+          </div>
+          <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.9rem', lineHeight: 1.5 }}>
+            Stage 2 dish classification and nutritional/quality assessments were stopped because Stage 1 food validation did not confirm a clear food image.
+          </p>
+        </div>
+      )}
+
+      {result && result.isFood !== false && (
         <div
           data-testid="prediction-result"
           style={{

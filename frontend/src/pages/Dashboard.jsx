@@ -102,12 +102,20 @@ const Dashboard = () => {
               <tbody>
                 {scans.slice(0, 5).map(scan => (
                   <tr key={scan._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px 8px' }}>{scan.detectedFood}</td>
-                    <td style={{ padding: '12px 8px' }}>{scan.category}</td>
-                    <td style={{ padding: '12px 8px', color: getScoreColor(scan.score), fontWeight: 'bold' }}>
-                      {typeof scan.score === 'number'
-                        ? `${scan.score}/100`
-                        : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}% conf.` : 'Classified')}
+                    <td style={{ padding: '12px 8px' }}>
+                      {scan.isFood === false
+                        ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Unclear Photo' : 'No Food Detected')
+                        : scan.detectedFood}
+                    </td>
+                    <td style={{ padding: '12px 8px' }}>
+                      {scan.isFood === false ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Uncertain' : 'Not Food') : scan.category}
+                    </td>
+                    <td style={{ padding: '12px 8px', color: scan.isFood === false ? '#ef4444' : getScoreColor(scan.score), fontWeight: 'bold' }}>
+                      {scan.isFood === false
+                        ? 'Rejected'
+                        : (typeof scan.score === 'number'
+                          ? `${scan.score}/100`
+                          : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}% conf.` : 'Classified'))}
                     </td>
                     <td style={{ padding: '12px 8px' }}>
                       <Link to={`/result/${scan._id}`} style={{ color: 'var(--primary-color)' }}>View</Link>

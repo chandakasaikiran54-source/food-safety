@@ -9,6 +9,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: FOOD_VALIDATOR_TFLITE_PATH
+        value: food_detector/food_validator.tflite
+      - key: FOOD_VALIDATOR_METADATA_PATH
+        value: food_detector/metadata.json
       - key: BIRYANI_TFLITE_PATH
         value: biryani_classifier/biryani_classifier.tflite
       - key: BIRYANI_METADATA_PATH

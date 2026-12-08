@@ -1,0 +1,50 @@
+{
+  "model_name": "FoodSafe AI Stage 1 Food Validator",
+  "task": "Stage 1 Food vs Non-Food Gatekeeper (7-group softmax aggregated into Food Probability)",
+  "architecture": "MobileNetV2 (ImageNet weights, 7-group softmax)",
+  "image_size": [
+    224,
+    224
+  ],
+  "channel_order": "RGB",
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "input_dtype": "float32",
+  "input_range": [
+    -1.0,
+    1.0
+  ],
+  "preprocessing": "Resize RGB image to 224x224 bilinear and scale (pixel_float32 / 127.5) - 1.0",
+  "group_names": [
+    "nonfood_person",
+    "nonfood_vehicle",
+    "nonfood_tech_book",
+    "nonfood_animal_scene",
+    "nonfood_empty_tableware",
+    "food_dish",
+    "food_with_person"
+  ],
+  "food_group_indices": [
+    5,
+    6
+  ],
+  "accept_threshold": 0.413,
+  "reject_threshold": 0.2065,
+  "blur_focus_laplacian_threshold": 61.0,
+  "min_resolution": [
+    150,
+    150
+  ],
+  "min_mean_luma": 20.0,
+  "max_mean_luma": 248.0,
+  "min_luma_std": 8.0,
+  "tflite_model": "food_validator.tflite",
+  "tflite_size_bytes": 8948148,
+  "tflite_sha256": "96a13ca8b37dd33d6b5c17190dca6d2c6619a3532843b377a60fc1048a5a7860",
+  "training_device": "xpu:0 (Intel(R) Graphics, driver=32.0.101.6737)",
+  "training_framework": "PyTorch 2.15.0+xpu XPU + Keras 3.15.1"
+}

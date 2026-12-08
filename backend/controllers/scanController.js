@@ -201,47 +201,67 @@ exports.analyzeFood = async (req, res, next) => {
 
         if (aiResult.isFood === false) {
             const data = aiResult.data || {};
+            const rejectedStatus = data.status || aiResult.status || 'NOT_FOOD';
+            const fallbackMsg = (rejectedStatus === 'UNCERTAIN' || rejectedStatus === 'LOW_IMAGE_QUALITY')
+                ? 'Unable to identify food clearly. Please retake the photo.'
+                : 'No food detected. Please upload a clear food image.';
             scanData.isFood = false;
-            scanData.status = data.status || aiResult.status || 'NOT_FOOD';
-            scanData.message = data.message || aiResult.message || 'Food image not detected. Please upload a clear photo of food.';
-            scanData.visualAssessmentStatus = data.status || aiResult.status || 'NOT_FOOD';
+            scanData.status = rejectedStatus;
+            scanData.reasonCode = data.reasonCode || aiResult.reasonCode || rejectedStatus;
+            scanData.message = data.message || aiResult.message || fallbackMsg;
+            scanData.visualAssessmentStatus = rejectedStatus;
             scanData.score = null;
             scanData.qualityScore = null;
             scanData.defectScore = null;
             scanData.hygieneStatus = 'NOT_APPLICABLE';
             scanData.cookingStatus = 'NOT_APPLICABLE';
             scanData.detectedFood = null;
-            scanData.confidence = data.confidence || 0.0;
+            scanData.category = null;
+            scanData.confidence = data.confidence !== undefined ? data.confidence : 0.0;
             scanData.hygieneConfidence = null;
             scanData.microbialSafetyRisk = 'NOT_APPLICABLE';
             scanData.visibleIssues = [];
             scanData.irregularities = [];
+            scanData.positiveIndicators = [];
+            scanData.howToEat = [];
+            scanData.stage1 = aiResult.stage1 || null;
+            scanData.stage2 = null;
+            scanData.opticalQuality = data.opticalQuality || null;
+            scanData.riceAnalysisEligible = false;
+            scanData.riceAnalysis = null;
             scanData.modelInfo = data.model_info || aiResult.model_info || null;
-            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV3-Small';
+            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV2';
         } else {
             const data = aiResult.data || {};
             scanData.isFood = true;
-            scanData.status = data.status || aiResult.status || 'Analyzed';
+            scanData.status = data.status || aiResult.status || 'CLASSIFIED';
+            scanData.reasonCode = 'FOOD_CONFIRMED';
             scanData.detectedFood = data.foodName || 'Food Item';
             scanData.category = data.foodCategory || data.foodName || 'Food';
             scanData.confidence = data.foodConfidence || 0.0;
             scanData.modelInfo = data.model_info || aiResult.model_info || null;
-            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV3-Small';
+            scanData.modelVersion = data.model_info?.architecture || 'MobileNetV2';
+            scanData.stage1 = aiResult.stage1 || null;
+            scanData.stage2 = aiResult.stage2 || null;
+            scanData.opticalQuality = data.opticalQuality || null;
+            scanData.riceAnalysisEligible = Boolean(aiResult.riceAnalysisEligible || data.riceAnalysis?.applicable);
+            scanData.riceAnalysis = data.riceAnalysis || null;
             
-            // Visual Quality Fields
+            // Visual Quality Fields (never fabricate numerical scores when unmeasured)
             scanData.qualityScore = data.qualityScore !== undefined ? data.qualityScore : null;
             scanData.defectScore = data.defectScore !== undefined ? data.defectScore : null;
-            scanData.qualityLevel = data.qualityLevel || 'STANDARD_APPEARANCE';
+            scanData.qualityLevel = data.qualityLevel || 'DISH_RECOGNITION_ONLY';
             scanData.reason = data.reason || aiResult.message || '';
             scanData.message = data.reason || aiResult.message || '';
-            scanData.visualAssessmentStatus = data.visualAssessmentStatus || 'NO_OBVIOUS_VISUAL_CONCERN';
+            scanData.visualAssessmentStatus = data.visualAssessmentStatus || 'DISH_CLASSIFIED';
             scanData.microbialSafetyRisk = 'RGB_CANNOT_CONFIRM_SAFETY';
             scanData.hygieneConfidence = null; // Food category confidence is NEVER reused as a hygiene score
             scanData.visibleIssues = data.visibleIssues || [];
             scanData.irregularities = data.irregularities || [];
+            scanData.positiveIndicators = data.positiveIndicators || [];
             scanData.howToEat = data.howToEat || [];
             
-            scanData.limitations = data.limitations || "This AI performs visual food-quality analysis. It cannot directly detect bacteria, viruses, toxins, pesticides, or other microscopic/chemical contaminants. Visual appearance does not guarantee microbiological safety.";
+            scanData.limitations = data.limitations || "This AI performs two-stage food detection and dish classification. It cannot directly detect bacteria, viruses, toxins, pesticides, or other microscopic/chemical contaminants. Visual appearance does not guarantee microbiological safety.";
         }
 
         const scan = await Scan.create(scanData);
@@ -251,7 +271,6 @@ exports.analyzeFood = async (req, res, next) => {
             data: scan
         });
     } catch (error) {
-        cleanupTempUpload(req.file);
         console.error(error);
         next(error);
     } finally {
@@ -301,6 +320,12 @@ exports.submitCustomerAssessment = async (req, res, next) => {
         const scan = await Scan.findOne({ _id: scanId, userId: req.user._id });
         if (!scan) {
             return res.status(404).json({ success: false, message: 'Scan not found' });
+        }
+        if (scan.isFood === false || ['NOT_FOOD', 'UNCERTAIN', 'LOW_IMAGE_QUALITY'].includes(scan.visualAssessmentStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Customer assessment is unavailable for rejected non-food or unclear images.'
+            });
         }
 
         // Map textual quality to score (out of 100)
@@ -352,10 +377,7 @@ exports.submitCustomerAssessment = async (req, res, next) => {
         });
 
     } catch (error) {
-        cleanupTempUpload(req.file);
         console.error(error);
         next(error);
-    } finally {
-        inFlightScans.delete(userKey);
     }
 };

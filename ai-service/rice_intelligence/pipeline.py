@@ -72,54 +72,22 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
     morphology = segment_and_analyze_grains(cv_img)
     if not morphology.get("success", False) or not morphology.get("rice_detected", False):
         return {
-            "success": True,
-            "food": "biryani",
-            "message": morphology.get("reason", "No prominent rice grains detected in image."),
+            "success": False,
+            "food": "unknown",
+            "module": "rice_intelligence",
+            "rice_contribution_weight": rice_contribution_weight,
+            "message": morphology.get("reason", "Rice analysis is only supported for rice dishes. No prominent rice grains detected in image."),
             "rice": {
                 "type": "unknown",
                 "confidence": 0.0,
-                "visual_characteristics": {
-                    "grain_length": None,
-                    "grain_width": None,
-                    "aspect_ratio": None,
-                    "uniformity": "insufficient_evidence",
-                    "colour": "Undetermined",
-                    "visible_discoloration": False
-                },
-                "quality": {
-                    "indicator": "insufficient_evidence",
-                    "broken_grains": None,
-                    "foreign_material": False,
-                    "abnormal_grains": False,
-                    "reason": "Insufficient visual evidence to resolve grains."
-                },
-                "biryani_suitability": {
-                    "rating": "insufficient_evidence",
-                    "reason": "Grain evidence absent or obscured."
-                },
-                "culinary_profile": {
-                    "expected_texture": "Unknown",
-                    "grain_separation": "undetermined",
-                    "aroma_potential": "Undetermined",
-                    "taste_prediction": "Expected culinary profile only; taste cannot be determined from image."
-                },
-                "nutrition": {
-                    "protein": None,
-                    "carbohydrates": None,
-                    "fat": None,
-                    "fiber": None,
-                    "minerals": {}
-                },
-                "glycemic_information": {
-                    "gi": None,
-                    "interpretation": "GI cannot be determined from ambiguous image.",
-                    "limitations": "Individual metabolic response requires confirmed variety and portion context."
-                },
-                "hygiene_indicator": {
-                    "rating": "Insufficient evidence",
-                    "visible_concerns": ["Rice grains could not be clearly resolved."],
-                    "limitations": "Image-based visual assessment only."
-                }
+                "scientific_label": "Unidentified / Non-Rice Image",
+                "model_source": "optical_morphology_calibrated_engine",
+                "model_status": "No prominent rice grain geometry detected.",
+                "variety_notice": "Image does not exhibit detectable rice grains. Rice analysis is restricted to supported rice dishes.",
+                "grain_context": "no_rice_detected",
+                "is_cooked_dish": False,
+                "nutrition": None,
+                "glycemic_information": None,
             }
         }
 
@@ -162,12 +130,18 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
             "type": variety_res.get("type", "unknown"),
             "confidence": variety_res.get("confidence", 0.0),
             "scientific_label": variety_res.get("scientific_label", ""),
+            "model_source": variety_res.get("model_source", "optical_morphology_calibrated_engine"),
+            "model_status": variety_res.get("model_status", ""),
             "variety_notice": variety_res.get("notice", ""),
+            "grain_context": morphology.get("grain_segmentation_mode", "individual_raw_grains"),
+            "is_cooked_dish": morphology.get("is_cooked_dish", False),
 
             "visual_characteristics": {
                 "grain_length_px": grain_length,
                 "grain_width_px": grain_width,
                 "aspect_ratio": aspect_ratio,
+                "p75_aspect_ratio": metrics.get("p75_aspect_ratio"),
+                "max_aspect_ratio": metrics.get("max_aspect_ratio"),
                 "uniformity": uniformity,
                 "colour": color_res.get("dominant_color", "Normal"),
                 "brightness_score": color_res.get("brightness_score"),
@@ -181,7 +155,8 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
                 "broken_grains": broken_grains,
                 "foreign_material": quality_res.get("foreign_material", False),
                 "abnormal_grains": quality_res.get("abnormal_grains", False),
-                "reason": quality_res.get("reason", "")
+                "reason": quality_res.get("reason", ""),
+                "scientific_disclaimer": quality_res.get("scientific_disclaimer", "")
             },
 
             "biryani_suitability": {
@@ -206,6 +181,8 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
                 "fat_g": nutrition_res["nutrition"].get("fat_g"),
                 "fiber_g": nutrition_res["nutrition"].get("fiber_g"),
                 "minerals_mg": nutrition_res["nutrition"].get("minerals_mg", {}),
+                "raw_values": nutrition_res["nutrition"].get("raw_values"),
+                "cooked_values": nutrition_res["nutrition"].get("cooked_values"),
                 "reference_note": nutrition_res["nutrition"].get("reference_note")
             },
 
@@ -228,3 +205,4 @@ def analyze_rice_image(image_input, rice_contribution_weight=None):
     }
 
     return final_report
+

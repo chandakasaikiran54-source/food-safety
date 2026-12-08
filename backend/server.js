@@ -108,6 +108,7 @@ app.get('/api/health', async (_req, res) => {
     db_error: isDbConnected ? null : lastDbError,
     ...getAuthConfigStatus(),
     model_loaded: aiReady,
+    food_validator_loaded: Boolean(aiHealth.food_validator_loaded),
     ai_service: aiHealth,
   });
 });

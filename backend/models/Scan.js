@@ -95,6 +95,33 @@ const scanSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed,
         default: null
     },
+    reasonCode: {
+        type: String
+    },
+    stage1: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    stage2: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    opticalQuality: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    riceAnalysisEligible: {
+        type: Boolean,
+        default: false
+    },
+    riceAnalysis: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    positiveIndicators: {
+        type: [String],
+        default: []
+    },
 
     recommendations: {
         type: [String],

@@ -52,13 +52,15 @@ const Result = () => {
 
   const getStatusBadgeStyle = (status) => {
     switch (status) {
+      case 'DISH_CLASSIFIED':
+        return { background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid #38bdf8' };
       case 'POTENTIAL_VISUAL_CONCERN':
         return { background: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b', border: '1px solid #f59e0b' };
       case 'NO_OBVIOUS_VISUAL_CONCERN':
         return { background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid #38bdf8' };
       case 'LOW_IMAGE_QUALITY':
       case 'UNCERTAIN':
-        return { background: 'rgba(148, 163, 184, 0.2)', color: '#94a3b8', border: '1px solid #94a3b8' };
+        return { background: 'rgba(245, 158, 11, 0.18)', color: '#fbbf24', border: '1px solid #f59e0b' };
       case 'NOT_FOOD':
       default:
         return { background: 'rgba(239, 68, 68, 0.2)', color: '#ef4444', border: '1px solid #ef4444' };
@@ -69,30 +71,64 @@ const Result = () => {
   if (error) return <div className="text-error text-center mt-4">{error}</div>;
   if (!result) return null;
 
-  // Case 1: NON-FOOD REJECTION VIEW
-  if (result.isFood === false || result.visualAssessmentStatus === 'NOT_FOOD') {
+  // Case 1: STAGE-1 REJECTION VIEW (NOT_FOOD / UNCERTAIN / LOW_IMAGE_QUALITY)
+  // Stop further food analysis and hide classification, quality, nutrition, rice analysis, and customer assessment.
+  if (
+    result.isFood === false ||
+    ['NOT_FOOD', 'UNCERTAIN', 'LOW_IMAGE_QUALITY'].includes(result.visualAssessmentStatus)
+  ) {
+    const rejStatus = result.visualAssessmentStatus || result.status || 'NOT_FOOD';
+    const isUncertainOrBlurry = rejStatus === 'UNCERTAIN' || rejStatus === 'LOW_IMAGE_QUALITY';
+    const isBlurry = result.reasonCode === 'BLURRY_IMAGE' || result.stage1?.isBlurry;
+    const accentColor = isUncertainOrBlurry ? '#f59e0b' : 'var(--error-color)';
+    const bgTint = isUncertainOrBlurry ? 'rgba(245, 158, 11, 0.08)' : 'rgba(239, 68, 68, 0.08)';
+    const badgeTint = isUncertainOrBlurry ? 'rgba(245, 158, 11, 0.16)' : 'rgba(239, 68, 68, 0.15)';
+    const titleText = isBlurry
+      ? 'Image Too Blurry / Unclear'
+      : (isUncertainOrBlurry ? 'Unable to Identify Food Clearly' : 'No Food Detected');
+    const displayMessage =
+      result.message ||
+      (isUncertainOrBlurry
+        ? 'Unable to identify food clearly. Please retake the photo.'
+        : 'No food detected. Please upload a clear food image.');
+
     return (
       <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '750px', margin: '0 auto' }}>
-        <div className="glass-card text-center" style={{ border: '2px solid var(--error-color)', background: 'rgba(239, 68, 68, 0.08)', padding: '36px' }}>
-          <div style={{ display: 'inline-flex', padding: '16px', background: 'rgba(239, 68, 68, 0.15)', borderRadius: '50%', marginBottom: '20px' }}>
-            <FiAlertTriangle size={48} color="var(--error-color)" />
+        <div
+          data-testid="stage1-rejection-card"
+          className="glass-card text-center"
+          style={{ border: `2px solid ${accentColor}`, background: bgTint, padding: '36px' }}
+        >
+          <div style={{ display: 'inline-flex', padding: '16px', background: badgeTint, borderRadius: '50%', marginBottom: '20px' }}>
+            {isUncertainOrBlurry ? (
+              <FiInfo size={48} color="#f59e0b" />
+            ) : (
+              <FiAlertTriangle size={48} color="var(--error-color)" />
+            )}
           </div>
 
-          <h2 style={{ color: 'var(--error-color)', marginBottom: '12px', fontSize: '1.8rem' }}>
-            Food Image Not Detected
+          <h2 style={{ color: accentColor, marginBottom: '12px', fontSize: '1.8rem' }}>
+            {titleText}
           </h2>
 
-          <p style={{ fontSize: '1.15rem', color: '#f1f5f9', fontWeight: '500', marginBottom: '16px' }}>
-            {result.message || "Food image not detected. Please upload a clear photo of food."}
+          <p data-testid="stage1-rejection-message" style={{ fontSize: '1.15rem', color: '#f1f5f9', fontWeight: '500', marginBottom: '16px' }}>
+            {displayMessage}
           </p>
 
-          <p style={{ fontSize: '0.95rem', color: '#94a3b8', lineHeight: '1.6', maxWidth: '580px', margin: '0 auto 28px auto' }}>
-            The FoodSafe AI pipeline verifies that uploaded images contain recognizable food before performing any quality checks. Non-food subjects (such as selfies, people, documents, rooms, animals, or household objects) do not receive food hygiene or safety assessments.
+          <p style={{ fontSize: '0.95rem', color: '#94a3b8', lineHeight: '1.6', maxWidth: '580px', margin: '0 auto 24px auto' }}>
+            {isUncertainOrBlurry
+              ? 'Stage 1 food detection could not confirm a clear food dish from this photo. Further food classification, quality evaluation, rice analysis, and customer assessment were skipped.'
+              : 'Stage 1 food detection found a non-food subject (such as people, laptops, vehicles, animals, buildings, or empty tableware). Food classification, quality assessment, nutrition, rice analysis, and customer assessment are disabled for rejected uploads.'}
           </p>
 
-          {result.image && (
+          {resolveAssetUrl(result.image) && (
             <div style={{ maxWidth: '320px', margin: '0 auto 28px auto', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
-              <img src={resolveAssetUrl(result.image)} alt="Uploaded Scan" style={{ width: '100%', height: '220px', objectFit: 'cover' }} />
+              <img
+                src={resolveAssetUrl(result.image)}
+                alt="Uploaded Scan"
+                style={{ width: '100%', height: '220px', objectFit: 'cover' }}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
             </div>
           )}
 
@@ -113,7 +149,7 @@ const Result = () => {
   }
 
   // Case 2: VALID FOOD ASSESSMENT VIEW
-  const status = result.visualAssessmentStatus || 'NO_OBVIOUS_VISUAL_CONCERN';
+  const status = result.visualAssessmentStatus || 'DISH_CLASSIFIED';
 
   return (
     <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '950px', margin: '0 auto' }}>
@@ -145,6 +181,23 @@ const Result = () => {
             </h3>
             <p style={{ margin: 0, color: '#f8fafc', lineHeight: '1.5' }}>
               {result.reason || "Unable to determine visual quality conclusively. Please take a clearer photo in balanced lighting."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {status === 'DISH_CLASSIFIED' && (
+        <div style={{ marginBottom: '24px', padding: '18px 20px', background: 'rgba(56, 189, 248, 0.10)', borderLeft: '6px solid #38bdf8', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
+          <FiCheckCircle size={32} color="#38bdf8" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <h3 style={{ color: '#38bdf8', margin: '0 0 6px 0', fontSize: '1.25rem' }}>
+              Two-Stage Food Classification Complete
+            </h3>
+            <p style={{ margin: '0 0 6px 0', color: '#f8fafc', lineHeight: '1.5' }}>
+              Stage 1 confirmed a food photo and Stage 2 classified the dish as <strong>{result.detectedFood || 'Food Item'}</strong>.
+            </p>
+            <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.4' }}>
+              No numerical freshness or microbiological hygiene score was fabricated from RGB pixels.
             </p>
           </div>
         </div>
@@ -272,11 +325,21 @@ const Result = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Validation Pipeline:</span>
                 <span style={{ color: '#34d399', fontSize: '0.82rem', fontWeight: '600' }}>
-                  {result.modelInfo?.separate_validation_model !== false 
-                    ? "Separate Models: MobileNetV3 + YOLOv8n (Food Gatekeeper) & PyTorch Classifier" 
-                    : "Single Unified Model"}
+                  {result.modelInfo?.food_validator?.checkpoint
+                    ? `Two-Stage: ${result.modelInfo.food_validator.checkpoint} -> ${result.modelInfo.checkpoint}`
+                    : (result.modelInfo?.separate_validation_model !== false
+                      ? "Two-Stage Food Gatekeeper & Classifier"
+                      : "Single Model Inference")}
                 </span>
               </div>
+              {result.stage1?.foodProbability !== undefined && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
+                  <span style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Stage 1 Food Probability:</span>
+                  <span style={{ color: '#34d399', fontSize: '0.85rem', fontWeight: '700' }}>
+                    {`${(result.stage1.foodProbability * 100).toFixed(1)}%`}
+                  </span>
+                </div>
+              )}
             </div>
 
             <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8', lineHeight: '1.4' }}>
@@ -299,7 +362,7 @@ const Result = () => {
             </div>
 
             <div style={{ marginBottom: '16px' }}>
-              <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Detected Visual Observations</span>
+              <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Verified Pipeline Observations</span>
               {result.visibleIssues && result.visibleIssues.length > 0 ? (
                 <ul style={{ paddingLeft: '20px', margin: 0, color: '#f8fafc', lineHeight: '1.6' }}>
                   {result.visibleIssues.map((issue, idx) => (
@@ -307,11 +370,24 @@ const Result = () => {
                   ))}
                 </ul>
               ) : (
-                <p style={{ color: '#38bdf8', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <FiCheckCircle /> No obvious visual irregularity detected on surface
+                <p style={{ color: '#cbd5e1', margin: 0, fontSize: '0.92rem' }}>
+                  {status === 'DISH_CLASSIFIED'
+                    ? 'Dish recognition & optical clarity measurements completed. Surface spoilage or freshness scoring is not claimed without a dedicated quality analyzer.'
+                    : 'No visual defect flags raised.'}
                 </p>
               )}
             </div>
+
+            {result.riceAnalysis && (
+              <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(56, 189, 248, 0.08)', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.88rem', display: 'block', marginBottom: '4px' }}>
+                  Rice Analysis Eligibility: {result.riceAnalysis.applicable ? 'Supported Rice Dish (Biryani)' : 'Not Applicable'}
+                </span>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: '#cbd5e1' }}>
+                  {result.riceAnalysis.message}
+                </p>
+              </div>
+            )}
 
             {result.irregularities && result.irregularities.length > 0 && (
               <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(245, 158, 11, 0.1)', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
@@ -330,7 +406,7 @@ const Result = () => {
 
             {result.positiveIndicators && result.positiveIndicators.length > 0 && (
               <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--glass-border)' }}>
-                <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Characteristic Culinary Indicators</span>
+                <span style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Stage Metrics &amp; Measured Observations</span>
                 <ul style={{ paddingLeft: '20px', margin: 0, color: '#cbd5e1', fontSize: '0.9rem', lineHeight: '1.5' }}>
                   {result.positiveIndicators.map((ind, idx) => (
                     <li key={idx}>{ind}</li>

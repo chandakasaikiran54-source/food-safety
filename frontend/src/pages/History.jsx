@@ -102,14 +102,18 @@ const History = () => {
                   )}
                 </div>
                 <div>
-                  <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{scan.isFood === false ? 'Invalid Image' : scan.detectedFood}</h4>
+                  <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>
+                    {scan.isFood === false
+                      ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Unclear Photo' : 'No Food Detected')
+                      : scan.detectedFood}
+                  </h4>
                   <p style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>{new Date(scan.createdAt).toLocaleDateString()}</p>
                 </div>
               </div>
 
               <div style={{ flex: 1, minWidth: '150px' }}>
                 <span style={{ padding: '4px 12px', background: 'rgba(255,255,255,0.1)', borderRadius: '20px', fontSize: '0.85rem' }}>
-                  {scan.isFood === false ? 'Not Food' : scan.category}
+                  {scan.isFood === false ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Uncertain' : 'Not Food') : scan.category}
                 </span>
               </div>
 
@@ -122,10 +126,10 @@ const History = () => {
                           ? `${scan.score}/100`
                           : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}%` : 'Classified')}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{scan.visualAssessmentStatus || scan.visualHygieneRisk || 'Dish Classified'}</span>
+                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{scan.visualAssessmentStatus || 'Dish Classified'}</span>
                     </>
                   ) : (
-                    <span style={{ fontSize: '1rem', color: 'var(--error-color)', fontWeight: 'bold' }}>N/A</span>
+                    <span style={{ fontSize: '0.95rem', color: (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY') ? '#fbbf24' : 'var(--error-color)', fontWeight: 'bold' }}>Rejected</span>
                   )}
                 </div>
               </div>

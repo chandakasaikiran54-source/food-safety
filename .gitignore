@@ -75,3 +75,10 @@ biryani_classifier/*.keras
 biryani_classifier/dataset_manifest.json
 biryani_classifier/dataset_examples.png
 biryani_classifier/test_errors.png
+food_detector/data/
+food_detector/checkpoints/
+food_detector/heldout_10/
+food_detector/*.keras
+food_detector/dataset_manifest.json
+food_detector/dataset_examples.png
+food_detector/test_errors.png

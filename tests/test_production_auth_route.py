@@ -117,6 +117,7 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
     model.create = async (data) => {
       const doc = new model(data);
       await doc.validate();
+      doc.save = async () => doc;
       scans.unshift(doc);
       return doc;
     };
@@ -330,6 +331,44 @@ class ProductionAuthRouteRegressionTests(unittest.TestCase):
                     )
                 self.assertEqual(scan_o.status_code, 201, scan_o.text)
                 self.assertEqual(scan_o.json()["data"].get("detectedFood"), "Other Food")
+
+            selfie_p = REPO_ROOT / "food_detector" / "heldout_10" / "01_human_selfie.jpg"
+            if selfie_p.is_file():
+                with open(selfie_p, "rb") as fh:
+                    scan_nf = self.session.post(
+                        f"{base_url}/api/scans/analyze",
+                        headers=auth_hdr,
+                        files={"image": (selfie_p.name, fh, "image/jpeg")},
+                        timeout=20,
+                    )
+                self.assertEqual(scan_nf.status_code, 201, scan_nf.text)
+                nf_data = scan_nf.json()["data"]
+                self.assertIs(nf_data.get("isFood"), False, nf_data)
+                self.assertEqual(nf_data.get("status"), "NOT_FOOD")
+                self.assertEqual(nf_data.get("message"), "No food detected. Please upload a clear food image.")
+                self.assertIsNone(nf_data.get("detectedFood"))
+                assess_rej = self.session.post(
+                    f"{base_url}/api/scans/{nf_data['_id']}/customer-assessment",
+                    headers=auth_hdr,
+                    json={"quality": "Good", "taste": "Good", "comment": "should fail"},
+                    timeout=10,
+                )
+                self.assertEqual(assess_rej.status_code, 400, assess_rej.text)
+
+            blurry_p = REPO_ROOT / "food_detector" / "heldout_10" / "09_blurry_image.jpg"
+            if blurry_p.is_file():
+                with open(blurry_p, "rb") as fh:
+                    scan_bl = self.session.post(
+                        f"{base_url}/api/scans/analyze",
+                        headers=auth_hdr,
+                        files={"image": (blurry_p.name, fh, "image/jpeg")},
+                        timeout=20,
+                    )
+                self.assertEqual(scan_bl.status_code, 201, scan_bl.text)
+                bl_data = scan_bl.json()["data"]
+                self.assertIs(bl_data.get("isFood"), False, bl_data)
+                self.assertIn(bl_data.get("status"), ("UNCERTAIN", "LOW_IMAGE_QUALITY"))
+                self.assertEqual(bl_data.get("message"), "Unable to identify food clearly. Please retake the photo.")
 
             bad_scan = self.session.post(
                 f"{base_url}/api/scans/analyze",
