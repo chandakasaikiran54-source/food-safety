@@ -39,6 +39,7 @@ exports.verifyOfficer = async (req, res, next) => {
             message: '✓ Verified against latest available official government database (Demo)',
             data: {
                 role: user.role,
+                officerId: user.officerId,
                 officerData: officialRecord
             }
         });
@@ -51,14 +52,17 @@ exports.verifyOfficer = async (req, res, next) => {
 
 // @desc    Get dashboard stats for officer
 // @route   GET /api/officers/dashboard-stats
-// @access  Private (Officer)
+// @access  Private (Verified Inspector / Admin only)
 exports.getDashboardStats = async (req, res, next) => {
     try {
         if (req.user.role !== 'officer' && req.user.role !== 'admin') {
             return res.status(403).json({ success: false, message: 'Access denied.' });
         }
 
-        const inspections = await Inspection.find({ officerId: req.user._id });
+        const [inspections, scanReviews] = await Promise.all([
+            Inspection.find({ officerId: req.user._id, reviewType: { $ne: 'scan_review' } }),
+            Inspection.find({ reviewType: 'scan_review' }),
+        ]);
 
         const now = new Date();
         now.setHours(0, 0, 0, 0);
@@ -78,6 +82,13 @@ exports.getDashboardStats = async (req, res, next) => {
             }
         });
 
+        const reviewCounts = {
+            pendingReview: scanReviews.filter((r) => (r.reviewQueueStatus || 'Pending Review') === 'Pending Review').length,
+            inReview: scanReviews.filter((r) => r.reviewQueueStatus === 'In Review').length,
+            completed: scanReviews.filter((r) => r.reviewQueueStatus === 'Completed').length,
+            total: scanReviews.length,
+        };
+
         res.json({
             success: true,
             data: {
@@ -85,6 +96,7 @@ exports.getDashboardStats = async (req, res, next) => {
                 upcoming,
                 dueToday,
                 overdue,
+                reviewCounts,
                 recentInspections: inspections.sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
             }
         });

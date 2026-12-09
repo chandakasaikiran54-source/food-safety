@@ -59,13 +59,24 @@ export const AuthProvider = ({ children }) => {
     throw err;
   };
 
+  const refreshProfile = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) return null;
+    const res = await api.get('/auth/profile');
+    if (res.data?.success) {
+      setUser(res.data.data);
+      return res.data.data;
+    }
+    return null;
+  };
+
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, refreshProfile, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

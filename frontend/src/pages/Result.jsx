@@ -275,6 +275,10 @@ const Result = () => {
   const dishTranslated = lang === 'te' ? (DISH_TE_MAP[dishDisplay] || dishDisplay) : dishDisplay;
 
   const hasAiVisual = typeof result.qualityScore === 'number';
+  const inspectorReview = result.inspectorReview || {
+    status: result.inspectorReviewStatus || 'Not requested',
+  };
+  const reviewStatus = inspectorReview.status || 'Not requested';
   const savedTaste = result.customerAssessment?.tasteRating ?? null;
   const savedOverall = result.customerAssessment?.overallQualityRating ?? null;
   const hasAnyRating = typeof savedTaste === 'number' || typeof savedOverall === 'number';
@@ -705,6 +709,104 @@ const Result = () => {
           <div>{result.limitations || 'A photo cannot verify hygiene or detect bacteria.'}</div>
         </div>
       </ExpandableSection>
+
+      {/* Compact Inspector Review Row (Customer-facing status & completed finding only; internal notes stay private) */}
+      <div
+        className="glass-card"
+        data-testid="inspector-review-row"
+        style={{
+          marginTop: '18px',
+          padding: '14px 18px',
+          borderLeft: `4px solid ${reviewStatus === 'Completed' ? '#16a34a' : '#ea580c'}`,
+          background: '#ffffff',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '0.96rem', color: '#111827' }}>Inspector review</strong>
+            <span
+              data-testid="inspector-review-status"
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: '999px',
+                background:
+                  reviewStatus === 'Completed'
+                    ? '#dcfce7'
+                    : reviewStatus === 'In Review'
+                      ? '#fef3c7'
+                      : reviewStatus === 'Pending Review'
+                        ? '#ffedd5'
+                        : '#f3f4f6',
+                color:
+                  reviewStatus === 'Completed'
+                    ? '#166534'
+                    : reviewStatus === 'In Review'
+                      ? '#92400e'
+                      : reviewStatus === 'Pending Review'
+                        ? '#9a3412'
+                        : '#4b5563',
+                border: `1px solid ${
+                  reviewStatus === 'Completed'
+                    ? '#86efac'
+                    : reviewStatus === 'In Review'
+                      ? '#fcd34d'
+                      : reviewStatus === 'Pending Review'
+                        ? '#fdba74'
+                        : '#e5e7eb'
+                }`,
+              }}
+            >
+              {reviewStatus}
+            </span>
+          </div>
+
+          <Link
+            to={`/complaints/new?scanId=${id}&dish=${encodeURIComponent(dishDisplay)}`}
+            className="btn btn-secondary"
+            style={{ padding: '5px 12px', fontSize: '0.8rem' }}
+            data-testid="report-concern-link"
+          >
+            {reviewStatus === 'Not requested' ? 'Report a concern' : 'Add complaint details'}
+          </Link>
+        </div>
+
+        {reviewStatus === 'Completed' && (
+          <div
+            data-testid="inspector-review-outcome"
+            style={{
+              marginTop: '10px',
+              paddingTop: '10px',
+              borderTop: '1px solid #fed7aa',
+              fontSize: '0.88rem',
+              color: '#374151',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+            }}
+          >
+            {inspectorReview.finding && (
+              <div>
+                <strong>Finding:</strong>{' '}
+                <span data-testid="inspector-review-finding">{inspectorReview.finding}</span>
+              </div>
+            )}
+            {inspectorReview.followUpAction && (
+              <div>
+                <strong>Follow-up action:</strong>{' '}
+                <span data-testid="inspector-review-followup">{inspectorReview.followUpAction}</span>
+              </div>
+            )}
+            {inspectorReview.bacteriaResult && (
+              <div data-testid="inspector-review-bacteria" style={{ color: '#166534' }}>
+                <strong>Documented bacteria test ({inspectorReview.bacteriaResult.testType}):</strong>{' '}
+                {inspectorReview.bacteriaResult.result || inspectorReview.bacteriaResult.measuredValue}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Footer Actions */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>

@@ -1,4 +1,10 @@
 const Scan = require('../models/Scan');
+const {
+    extractAiReviewReasons,
+    ensureScanReviewInspection,
+    serializeCustomerScanWithReview,
+    serializeCustomerScansWithReviews,
+} = require('../utils/scanReviewHelper');
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
@@ -289,9 +295,22 @@ exports.analyzeFood = async (req, res, next) => {
 
         const scan = await Scan.create(scanData);
 
+        if (scan.isFood !== false) {
+            const aiReview = extractAiReviewReasons(scan);
+            if (aiReview.shouldQueue) {
+                await ensureScanReviewInspection({
+                    scan,
+                    reasons: aiReview.reasons,
+                    flaggedForOnSite: aiReview.flaggedForOnSite,
+                });
+            }
+        }
+
+        const serializedScan = await serializeCustomerScanWithReview(scan);
+
         res.status(201).json({
             success: true,
-            data: scan
+            data: serializedScan
         });
     } catch (error) {
         console.error(error);
@@ -304,7 +323,8 @@ exports.analyzeFood = async (req, res, next) => {
 exports.getScans = async (req, res, next) => {
     try {
         const scans = await Scan.find({ userId: req.user._id }).sort({ createdAt: -1 });
-        res.json({ success: true, data: scans });
+        const serializedScans = await serializeCustomerScansWithReviews(scans);
+        res.json({ success: true, data: serializedScans });
     } catch (error) {
         next(error);
     }
@@ -316,7 +336,8 @@ exports.getScanById = async (req, res, next) => {
         if (!scan) {
             return res.status(404).json({ success: false, message: 'Scan not found' });
         }
-        res.json({ success: true, data: scan });
+        const serializedScan = await serializeCustomerScanWithReview(scan);
+        res.json({ success: true, data: serializedScan });
     } catch (error) {
         next(error);
     }
@@ -444,10 +465,11 @@ exports.submitCustomerAssessment = async (req, res, next) => {
             : (typeof scan.qualityScore === 'number' && Number.isFinite(scan.qualityScore) ? scan.qualityScore : null);
 
         await scan.save();
+        const serializedScan = await serializeCustomerScanWithReview(scan);
 
         res.status(200).json({
             success: true,
-            data: scan
+            data: serializedScan
         });
     } catch (error) {
         console.error(error);

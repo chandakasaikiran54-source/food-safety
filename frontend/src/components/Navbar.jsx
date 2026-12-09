@@ -14,9 +14,12 @@ const Navbar = () => {
     setMobileMenuOpen(false);
   };
 
+  const isVerifiedInspector =
+    Boolean(user && (user.role === 'officer' || user.role === 'admin') && user.officerId);
+
   return (
     <nav className="navbar">
-      <Link to={user ? '/dashboard' : '/login'} className="nav-brand">
+      <Link to={user ? (isVerifiedInspector ? '/inspector-dashboard' : '/scan') : '/login'} className="nav-brand">
         <FiShield style={{ color: 'var(--primary-color)' }} />
         <span>FoodSafe <span style={{ color: 'var(--primary-color)' }}>AI</span></span>
       </Link>
@@ -28,18 +31,14 @@ const Navbar = () => {
       <div className={`nav-links ${mobileMenuOpen ? 'mobile-active' : ''}`}>
         {user ? (
           <>
-            {user.role === 'officer' || user.role === 'admin' ? (
+            {isVerifiedInspector ? (
               <>
-                <Link to="/inspector-dashboard" className="nav-link" style={{ color: 'var(--accent-color)' }} onClick={() => setMobileMenuOpen(false)}>Inspector Dashboard</Link>
-                <Link to="/admin/microbial-dashboard" className="nav-link" style={{ color: 'var(--accent-color)' }} onClick={() => setMobileMenuOpen(false)}>AI vs Lab Dashboard</Link>
+                <Link to="/inspector-dashboard" className="nav-link" style={{ color: 'var(--accent-color)', fontWeight: 700 }} onClick={() => setMobileMenuOpen(false)}>Inspector Dashboard</Link>
+                <Link to="/restaurants/search" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Restaurants</Link>
               </>
             ) : null}
-            <Link to="/dashboard" className="nav-link" onClick={() => setMobileMenuOpen(false)}>User Dashboard</Link>
             <Link to="/scan" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Scan Food</Link>
-            <Link to="/raw-food-scan" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Raw Food Check</Link>
             <Link to="/food-identification" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Biryani Identifier</Link>
-            <Link to="/rice-intelligence" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Rice Intelligence</Link>
-            <Link to="/microbial-analysis" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Microbial Analysis</Link>
             <Link to="/history" className="nav-link" onClick={() => setMobileMenuOpen(false)}>History</Link>
             <button className="btn btn-secondary" onClick={handleLogout}>Logout</button>
           </>

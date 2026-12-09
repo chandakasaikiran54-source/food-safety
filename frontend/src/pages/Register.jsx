@@ -30,7 +30,7 @@ const Register = () => {
     try {
       const result = await register(name, email, password);
       if (result?.authenticated) {
-        navigate('/dashboard');
+        navigate('/scan');
       } else {
         navigate('/login', {
           state: { successMessage: result?.message || 'Account created. Please log in.' },

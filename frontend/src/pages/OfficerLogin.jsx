@@ -22,12 +22,14 @@ const OfficerLogin = () => {
     try {
       const user = await login(email, password);
       if (user) {
-        if (user.role === 'officer' || user.role === 'admin') {
+        if ((user.role === 'officer' || user.role === 'admin') && user.officerId) {
           navigate('/inspector-dashboard');
+        } else if (user.role === 'officer' || user.role === 'admin') {
+          navigate('/officer-verification');
         } else {
           // Log them out because they logged into the wrong portal
           logout();
-          setError('Access Denied. You do not have Food Inspector privileges.');
+          setError('Access Denied. You do not have verified Food Inspector privileges.');
         }
       } else {
         setError('Invalid credentials');

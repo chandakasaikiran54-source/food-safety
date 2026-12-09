@@ -142,6 +142,19 @@ mongoose.model = function patchedModel(name, schema, collection, options) {
       }
       return { deletedCount: 0 };
     };
+  } else if (['Inspection', 'Complaint', 'LabResult'].includes(name) && schema) {
+    const store = [];
+    model.create = async (data) => {
+      const doc = new model(data);
+      doc.save = async () => doc;
+      store.unshift(doc);
+      return doc;
+    };
+    model.find = () => ({ sort: async () => [], then: (fn) => Promise.resolve([]).then(fn) });
+    model.findOne = async () => null;
+    model.findById = async () => null;
+    model.updateOne = async () => ({ matchedCount: 0, modifiedCount: 0 });
+    model.updateMany = async () => ({ matchedCount: 0, modifiedCount: 0 });
   }
   return model;
 };

@@ -122,6 +122,15 @@ const scanSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed,
         default: null
     },
+    inspectionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Inspection',
+        default: null
+    },
+    inspectorReviewStatus: {
+        type: String,
+        default: null
+    },
     hygieneNote: {
         type: String,
         default: 'A photo cannot verify hygiene or detect bacteria.'

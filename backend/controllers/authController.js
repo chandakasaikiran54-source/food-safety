@@ -50,8 +50,15 @@ const ensureAuthConfigured = (res) => {
 exports.registerUser = async (req, res, next) => {
     if (!ensureDbReady(res) || !ensureAuthConfigured(res)) return;
 
-    const { name, email, password } = req.body;
+    const { name, email, password, role, officerId } = req.body;
     try {
+        if ((role && String(role).toLowerCase() !== 'user') || (officerId && String(officerId).trim())) {
+            return res.status(403).json({
+                success: false,
+                code: 'ROLE_FORBIDDEN',
+                message: 'Public registration cannot grant inspector or admin access. Verify officer credentials after registration.',
+            });
+        }
         if (!name || !email || !password || !String(name).trim()) {
             res.status(400);
             throw new Error('Please provide all fields');
@@ -77,6 +84,7 @@ exports.registerUser = async (req, res, next) => {
             name: String(name).trim(),
             email: normalizedEmail,
             password: String(password),
+            role: 'user',
         });
 
         let token;

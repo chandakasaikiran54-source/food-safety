@@ -21,9 +21,12 @@ const Login = () => {
     setError('');
     setSubmitting(true);
     try {
-      const success = await login(email, password);
-      if (success) {
-        navigate('/dashboard');
+      const loggedInUser = await login(email, password);
+      if (loggedInUser) {
+        const isInspector =
+          (loggedInUser.role === 'officer' || loggedInUser.role === 'admin') &&
+          Boolean(loggedInUser.officerId);
+        navigate(isInspector ? '/inspector-dashboard' : '/scan');
       } else {
         setError('Invalid credentials');
       }
