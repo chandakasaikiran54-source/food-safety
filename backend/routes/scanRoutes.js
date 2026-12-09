@@ -41,5 +41,8 @@ router.post('/analyze', protect, uploadMiddleware, analyzeFood);
 router.route('/').get(protect, getScans);
 router.route('/:id').get(protect, getScanById).delete(protect, deleteScan);
 router.post('/:id/customer-assessment', protect, submitCustomerAssessment);
+router.patch('/:id/customer-assessment', protect, submitCustomerAssessment);
+router.post('/:id/feedback', protect, submitCustomerAssessment);
+router.patch('/:id/feedback', protect, submitCustomerAssessment);
 
 module.exports = router;

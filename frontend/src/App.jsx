@@ -38,6 +38,12 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   return children;
 };
 
+const RootEntry = () => {
+  const { user, loading } = useContext(AuthContext);
+  if (loading) return <div style={{ textAlign: 'center', marginTop: '50px' }}>Loading...</div>;
+  return user ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />;
+};
+
 const AppContent = () => {
   return (
     <>
@@ -45,7 +51,8 @@ const AppContent = () => {
       <div style={{ flex: 1 }}>
         <ErrorBoundary>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<RootEntry />} />
+            <Route path="/landing" element={<LandingPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/officer-login" element={<OfficerLogin />} />
             <Route path="/register" element={<Register />} />

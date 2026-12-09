@@ -47,7 +47,7 @@ const OfficerLogin = () => {
             <FiShield size={48} color="var(--accent-color)" />
         </div>
         <h2 className="text-center mb-4" style={{ color: 'var(--accent-color)' }}>Food Inspector Login</h2>
-        <p className="text-center mb-6" style={{ fontSize: '0.9rem', color: '#cbd5e1' }}>Authorized personnel only</p>
+        <p className="text-center mb-6" style={{ fontSize: '0.9rem', color: '#4b5563' }}>Authorized personnel only</p>
         
         {error && <div className="text-error mb-4 text-center">{error}</div>}
         <form onSubmit={handleSubmit}>
@@ -76,7 +76,7 @@ const OfficerLogin = () => {
           </button>
         </form>
         <p className="text-center mt-6 text-sm">
-          <Link to="/login" style={{ color: '#cbd5e1' }}>&larr; Return to User Login</Link>
+          <Link to="/login" style={{ color: 'var(--primary-color)' }}>&larr; Return to User Login</Link>
         </p>
       </div>
     </div>

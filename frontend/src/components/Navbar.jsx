@@ -16,9 +16,9 @@ const Navbar = () => {
 
   return (
     <nav className="navbar">
-      <Link to="/" className="nav-brand">
+      <Link to={user ? '/dashboard' : '/login'} className="nav-brand">
         <FiShield style={{ color: 'var(--primary-color)' }} />
-        FoodSafe AI
+        <span>FoodSafe <span style={{ color: 'var(--primary-color)' }}>AI</span></span>
       </Link>
       
       <button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>

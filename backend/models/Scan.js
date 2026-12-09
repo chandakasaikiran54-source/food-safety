@@ -118,6 +118,14 @@ const scanSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed,
         default: null
     },
+    riceChickenVisualCheck: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    hygieneNote: {
+        type: String,
+        default: 'A photo cannot verify hygiene or detect bacteria.'
+    },
     biryaniVariant: {
         type: mongoose.Schema.Types.Mixed,
         default: null
@@ -186,9 +194,19 @@ const scanSchema = new mongoose.Schema({
         type: String
     },
     customerAssessment: {
+        tasteRating: { type: Number, min: 1, max: 5, default: null },
+        overallQualityRating: { type: Number, min: 1, max: 5, default: null },
         quality: { type: String, default: null },
         taste: { type: String, default: null },
         comment: { type: String, default: null }
+    },
+    userFeedbackScore: {
+        type: Number,
+        default: null
+    },
+    qualityDisplayMode: {
+        type: String,
+        default: 'VISUAL_ASSESSMENT_ONLY'
     },
     finalQualityScore: {
         type: Number

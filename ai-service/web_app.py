@@ -459,6 +459,7 @@ def api_analyze_food():
                 "positiveIndicators": [],
                 "howToEat": [],
                 "riceAnalysis": None,
+                "riceChickenVisualCheck": None,
                 "biryaniVariant": None,
                 "regionalBiryani": None,
                 "nutritionEstimate": None,
@@ -495,6 +496,11 @@ def api_analyze_food():
     nutrition_res = None
     suitability_res = None
     pros_cons = None
+    biryani_vis = None
+    chicken_expected = False
+    var_key = ""
+    is_biryani = binary_is_biryani
+    is_rice_candidate = binary_is_biryani
     stages_log = ["stage1_food_validator", "stage2_preserved_biryani_classifier"]
 
     try:
@@ -572,9 +578,12 @@ def api_analyze_food():
         # Stage 8: Chicken Surface Appearance Analysis (confidence-gated)
         req_dish_type = str(request.form.get("dish_type") or "").strip().lower()
         explicit_chicken = req_dish_type in ("chicken_fry", "fried_chicken", "chicken")
+        chicken_expected = explicit_chicken or var_key == "chicken_biryani"
         if cv_img is not None and (explicit_chicken or is_biryani):
-            allow_chicken = explicit_chicken or var_key in ("chicken_biryani", "uncertain_variant", "") or (
-                is_biryani and var_key not in ("vegetable_biryani", "egg_biryani", "prawn_biryani", "mutton_biryani")
+            allow_chicken = explicit_chicken or var_key == "chicken_biryani" or (
+                is_biryani and var_key not in (
+                    "vegetable_biryani", "egg_biryani", "prawn_biryani", "mutton_biryani", "other_rice_dishes", "other_food"
+                )
             )
             if allow_chicken:
                 try:
@@ -588,8 +597,19 @@ def api_analyze_food():
                     )
                     if chicken_res.get("analyzed"):
                         stages_log.append("stage8_chicken_surface_cv")
+                    if chicken_res.get("chicken_detected"):
+                        chicken_expected = True
                 except Exception as exc:
                     logger.warning("Chicken appearance stage skipped: %s", exc)
+
+        # Surface irregularity & visual check analysis (independent of dish confidence)
+        if cv_img is not None and (is_rice_candidate or chicken_expected):
+            try:
+                from food_analyzers.biryani_analyzer import analyze_biryani_visual_quality
+
+                biryani_vis = analyze_biryani_visual_quality(cv_img)
+            except Exception as exc:
+                logger.warning("Optical biryani visual inspection skipped: %s", exc)
 
         # Stage 9 & 10: Calorie / Nutrition Estimator & Dynamic Pros/Cons
         if is_biryani or is_rice_candidate or (chicken_res and chicken_res.get("chicken_detected")):
@@ -611,6 +631,37 @@ def api_analyze_food():
         gc.collect()
 
     rice_eligible = bool(is_biryani or is_rice_candidate or (rice_report is not None))
+    from food_analyzers.visual_check_engine import (
+        BACTERIA_LIMITATION_NOTE,
+        build_rice_and_chicken_visual_check,
+        compute_validated_optical_quality,
+    )
+
+    visual_check = build_rice_and_chicken_visual_check(
+        opt_q=opt_q,
+        rice_report=rice_report,
+        rice_eligible=rice_eligible,
+        var_key=var_key,
+        chicken_res=chicken_res,
+        chicken_expected=chicken_expected,
+        biryani_vis=biryani_vis,
+    )
+    opt_qual = compute_validated_optical_quality(
+        opt_q=opt_q,
+        biryani_vis=biryani_vis,
+        rice_report=rice_report,
+        chicken_res=chicken_res,
+        visual_check=visual_check,
+    )
+    if regional_res is not None:
+        regional_res["compact_style"] = (
+            regional_res.get("style_name") if regional_res.get("is_confident") else "Unknown"
+        )
+    if rice_report and rice_report.get("rice"):
+        r_type_val = (rice_report["rice"].get("type") or "unknown").lower()
+        rice_report["rice"]["compact_rice_type"] = (
+            "Unknown" if r_type_val == "unknown" else (rice_report["rice"].get("display_name") or r_type_val.replace("_", " ").title())
+        )
     model_info = {
         **result["model_info"],
         "confidence": score_conf,
@@ -693,17 +744,19 @@ def api_analyze_food():
             "model_info": model_info,
             "status": "CLASSIFIED",
             "visualAssessmentStatus": "DISH_CLASSIFIED",
-            "qualityLevel": "ADVANCED_MULTISTAGE_ANALYSIS",
-            "qualityScore": None,
-            "defectScore": None,
+            "qualityLevel": "OPTICAL_VISUAL_ASSESSMENT" if opt_qual["quality_score"] is not None else "DISH_RECOGNITION_ONLY",
+            "qualityScore": opt_qual["quality_score"],
+            "defectScore": opt_qual["defect_score"],
             "hygieneConfidence": None,
             "microbialSafetyRisk": "RGB_CANNOT_CONFIRM_SAFETY",
-            "visibleIssues": [],
-            "irregularities": [],
+            "hygieneNote": BACTERIA_LIMITATION_NOTE,
+            "visibleIssues": (biryani_vis or {}).get("visibleIssues", []),
+            "irregularities": (biryani_vis or {}).get("irregularities", []),
             "positiveIndicators": [o for o in observations if o],
             "reason": reason,
             "howToEat": (pros_cons or {}).get("portion_suggestions", []),
             "riceAnalysis": rice_analysis,
+            "riceChickenVisualCheck": visual_check,
             "biryaniVariant": variant_res,
             "regionalBiryani": regional_res,
             "biryaniSuitability": suitability_res,

@@ -235,6 +235,8 @@ exports.analyzeFood = async (req, res, next) => {
             scanData.opticalQuality = data.opticalQuality || null;
             scanData.riceAnalysisEligible = false;
             scanData.riceAnalysis = null;
+            scanData.riceChickenVisualCheck = null;
+            scanData.qualityDisplayMode = 'UNAVAILABLE';
             scanData.modelInfo = data.model_info || aiResult.model_info || null;
             scanData.modelVersion = data.model_info?.architecture || 'MobileNetV2';
         } else {
@@ -252,6 +254,8 @@ exports.analyzeFood = async (req, res, next) => {
             scanData.opticalQuality = data.opticalQuality || null;
             scanData.riceAnalysisEligible = Boolean(aiResult.riceAnalysisEligible || data.riceAnalysis?.applicable);
             scanData.riceAnalysis = data.riceAnalysis || null;
+            scanData.riceChickenVisualCheck = data.riceChickenVisualCheck || null;
+            scanData.hygieneNote = data.hygieneNote || 'A photo cannot verify hygiene or detect bacteria.';
             scanData.biryaniVariant = data.biryaniVariant || null;
             scanData.regionalBiryani = data.regionalBiryani || null;
             scanData.biryaniSuitability = data.biryaniSuitability || null;
@@ -260,8 +264,14 @@ exports.analyzeFood = async (req, res, next) => {
             scanData.advantagesDisadvantages = data.advantagesDisadvantages || null;
             scanData.analysisStages = data.analysisStages || null;
             
-            // Visual Quality Fields (never fabricate numerical scores when unmeasured)
-            scanData.qualityScore = data.qualityScore !== undefined ? data.qualityScore : null;
+            // Visual Quality Fields (never substitute dish-classification confidence)
+            const aiVisQual = typeof data.qualityScore === 'number' && Number.isFinite(data.qualityScore) ? data.qualityScore : null;
+            scanData.qualityScore = aiVisQual;
+            scanData.score = aiVisQual;
+            scanData.finalQualityScore = null;
+            scanData.userFeedbackScore = null;
+            scanData.qualityDisplayMode = aiVisQual !== null ? 'VISUAL_ASSESSMENT_ONLY' : 'UNAVAILABLE';
+            scanData.assessmentDifference = aiVisQual !== null ? 'Visual assessment only' : 'Validated AI visual quality score unavailable.';
             scanData.defectScore = data.defectScore !== undefined ? data.defectScore : null;
             scanData.qualityLevel = data.qualityLevel || 'DISH_RECOGNITION_ONLY';
             scanData.reason = data.reason || aiResult.message || '';
@@ -325,9 +335,65 @@ exports.deleteScan = async (req, res, next) => {
     }
 };
 
+const parseOptionalStar = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > 5) {
+        return NaN;
+    }
+    return n;
+};
+
+const computeCombinedQualityScore = ({ aiVisualQuality, tasteRating, overallQualityRating }) => {
+    const ratings = [tasteRating, overallQualityRating].filter((v) => typeof v === 'number' && Number.isInteger(v));
+    const aiQual = typeof aiVisualQuality === 'number' && Number.isFinite(aiVisualQuality) ? aiVisualQuality : null;
+
+    if (ratings.length === 0) {
+        return {
+            tasteRating: null,
+            overallQualityRating: null,
+            userFeedbackScore: null,
+            finalQualityScore: null,
+            qualityDisplayMode: aiQual !== null ? 'VISUAL_ASSESSMENT_ONLY' : 'UNAVAILABLE',
+            assessmentDifference: 'Visual assessment only',
+        };
+    }
+
+    const avgRating = ratings.reduce((acc, r) => acc + r, 0) / ratings.length;
+    const userScore = ((avgRating - 1) / 4) * 100;
+
+    if (aiQual === null) {
+        return {
+            tasteRating,
+            overallQualityRating,
+            userFeedbackScore: Math.round(userScore),
+            finalQualityScore: null,
+            qualityDisplayMode: 'USER_RATINGS_ONLY',
+            assessmentDifference: 'Validated AI visual quality score unavailable; user ratings stored separately without combining with dish confidence.',
+        };
+    }
+
+    const combined = Math.round((0.70 * aiQual) + (0.30 * userScore));
+    const diff = Math.abs(aiQual - userScore);
+    const assessmentDifference = diff > 20
+        ? 'Visual appearance and user ratings differ; visual quality does not capture taste, aroma, or internal condition.'
+        : 'AI visual quality and user ratings are generally aligned.';
+
+    return {
+        tasteRating,
+        overallQualityRating,
+        userFeedbackScore: Math.round(userScore),
+        finalQualityScore: combined,
+        qualityDisplayMode: 'COMBINED',
+        assessmentDifference,
+    };
+};
+
+exports.computeCombinedQualityScore = computeCombinedQualityScore;
+
 exports.submitCustomerAssessment = async (req, res, next) => {
     try {
-        const { quality, taste, comment } = req.body;
+        const body = req.body || {};
         const scanId = req.params.id;
 
         const scan = await Scan.findOne({ _id: scanId, userId: req.user._id });
@@ -337,50 +403,45 @@ exports.submitCustomerAssessment = async (req, res, next) => {
         if (scan.isFood === false || ['NOT_FOOD', 'UNCERTAIN', 'LOW_IMAGE_QUALITY'].includes(scan.visualAssessmentStatus)) {
             return res.status(400).json({
                 success: false,
-                message: 'Customer assessment is unavailable for rejected non-food or unclear images.'
+                message: 'Feedback is unavailable for rejected non-food or unclear images.'
             });
         }
 
-        // Map textual quality to score (out of 100)
-        const qualityMap = {
-            'Excellent': 100,
-            'Good': 80,
-            'Average': 60,
-            'Poor': 40,
-            'Very Poor': 20
-        };
-        const customerScore = qualityMap[quality] || 60; // Default 60
+        const rawTaste = body.tasteRating !== undefined ? body.tasteRating : body.taste;
+        const rawOverall = body.overallQualityRating !== undefined
+            ? body.overallQualityRating
+            : (body.qualityRating !== undefined ? body.qualityRating : body.quality);
 
-        scan.customerAssessment = { quality, taste, comment };
-
-        let finalQualityScore = null;
-        let explanation = '';
-        
-        if (scan.qualityScore != null && scan.defectScore != null) {
-            const aiVisualScore = scan.qualityScore;
-            const defectScoreValue = scan.defectScore;
-            const invertedDefectScore = 100 - defectScoreValue;
-            
-            finalQualityScore = (aiVisualScore * 0.40) + (invertedDefectScore * 0.30) + (customerScore * 0.30);
-            
-            // Disagreement Logic
-            const diff = Math.abs(aiVisualScore - customerScore);
-            if (diff > 20) {
-                if (aiVisualScore > customerScore) {
-                    explanation = "Customer and visual assessments differ significantly. The food appears visually appetizing, but the customer reported poor quality. Visual analysis cannot evaluate taste, smell, internal texture, or other non-visible factors.";
-                } else {
-                    explanation = "Customer and visual assessments differ significantly. The AI detected visual defects, but the customer reported good quality.";
-                }
-            } else {
-                explanation = "Customer and visual assessments are generally in agreement.";
-            }
-        } else {
-            // Categorical assessment fallback
-            explanation = "Categorical AI assessment complete. Numerical score is not applicable.";
+        const tasteRating = parseOptionalStar(rawTaste);
+        const overallQualityRating = parseOptionalStar(rawOverall);
+        if (Number.isNaN(tasteRating) || Number.isNaN(overallQualityRating)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Ratings must be whole stars from 1 to 5 (or skipped).'
+            });
         }
-        
-        scan.finalQualityScore = finalQualityScore;
-        scan.assessmentDifference = explanation;
+
+        // Only update feedback & combined quality score; preserve existing image/rice/chicken/hygiene analysis untouched
+        const calc = computeCombinedQualityScore({
+            aiVisualQuality: typeof scan.qualityScore === 'number' && Number.isFinite(scan.qualityScore) ? scan.qualityScore : null,
+            tasteRating,
+            overallQualityRating,
+        });
+
+        scan.customerAssessment = {
+            tasteRating: calc.tasteRating,
+            overallQualityRating: calc.overallQualityRating,
+            quality: null,
+            taste: null,
+            comment: null,
+        };
+        scan.userFeedbackScore = calc.userFeedbackScore;
+        scan.finalQualityScore = calc.finalQualityScore;
+        scan.qualityDisplayMode = calc.qualityDisplayMode;
+        scan.assessmentDifference = calc.assessmentDifference;
+        scan.score = calc.finalQualityScore !== null
+            ? calc.finalQualityScore
+            : (typeof scan.qualityScore === 'number' && Number.isFinite(scan.qualityScore) ? scan.qualityScore : null);
 
         await scan.save();
 
@@ -388,7 +449,6 @@ exports.submitCustomerAssessment = async (req, res, next) => {
             success: true,
             data: scan
         });
-
     } catch (error) {
         console.error(error);
         next(error);

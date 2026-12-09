@@ -4,7 +4,7 @@ import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
 const ExpandableSection = ({
   title,
   icon = null,
-  accentColor = '#38bdf8',
+  accentColor = '#ea580c',
   defaultOpen = true,
   forceOpen = null,
   badge = null,

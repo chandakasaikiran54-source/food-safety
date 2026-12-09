@@ -36,9 +36,14 @@ const Login = () => {
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-      <div className="glass-card" style={{ width: '100%', maxWidth: '400px' }}>
-        <h2 className="text-center mb-4">Login</h2>
+    <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh', padding: '20px' }}>
+      <div className="glass-card" style={{ width: '100%', maxWidth: '420px', borderTop: '4px solid var(--primary-color)' }}>
+        <div className="text-center mb-4">
+          <span style={{ display: 'inline-block', padding: '4px 12px', borderRadius: '999px', background: '#fff7ed', color: '#ea580c', fontSize: '0.78rem', fontWeight: 700, border: '1px solid #fed7aa', marginBottom: '8px' }}>
+            FoodSafe AI
+          </span>
+          <h2 style={{ color: '#111827', margin: 0 }}>Sign In</h2>
+        </div>
         {successMessage && !error && (
           <div className="mb-4 text-center" style={{ color: 'var(--secondary-color)', fontSize: '0.9rem' }}>
             {successMessage}

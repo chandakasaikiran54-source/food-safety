@@ -53,7 +53,7 @@ const History = () => {
 
       <div className="glass-card mb-8" style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
         <div style={{ flex: '1', minWidth: '250px', position: 'relative' }}>
-          <FiSearch style={{ position: 'absolute', top: '14px', left: '16px', color: '#cbd5e1' }} />
+          <FiSearch style={{ position: 'absolute', top: '14px', left: '16px', color: '#9ca3af' }} />
           <input 
             type="text" 
             placeholder="Search by food name..." 
@@ -82,7 +82,7 @@ const History = () => {
         <p className="text-center">Loading history...</p>
       ) : filteredScans.length === 0 ? (
         <div className="glass-card text-center">
-          <p style={{ color: '#cbd5e1', marginBottom: '16px' }}>No scans found.</p>
+          <p style={{ color: '#4b5563', marginBottom: '16px' }}>No scans found.</p>
           <Link to="/scan" className="btn btn-primary">Scan Food Now</Link>
         </div>
       ) : (
@@ -91,7 +91,7 @@ const History = () => {
             <div key={scan._id} className="glass-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', padding: '16px 24px' }}>
               
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: '250px' }}>
-                <div style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: 'rgba(255,255,255,0.06)' }}>
+                <div style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: '#fff7ed', border: '1px solid #fed7aa' }}>
                   {resolveAssetUrl(scan.image) && (
                     <img
                       src={resolveAssetUrl(scan.image)}
@@ -102,12 +102,12 @@ const History = () => {
                   )}
                 </div>
                 <div>
-                  <h4 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>
+                  <h4 style={{ fontSize: '1.1rem', marginBottom: '4px', color: '#111827' }}>
                     {scan.isFood === false
                       ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Unclear Photo' : 'No Food Detected')
                       : (scan.biryaniVariant?.display_name || scan.detectedFood)}
                   </h4>
-                  <p style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>
+                  <p style={{ fontSize: '0.85rem', color: '#4b5563' }}>
                     {new Date(scan.createdAt).toLocaleDateString()}
                     {scan.regionalBiryani?.is_confident && scan.regionalBiryani?.style_name ? ` · ${scan.regionalBiryani.style_name}` : ''}
                   </p>
@@ -115,7 +115,7 @@ const History = () => {
               </div>
 
               <div style={{ flex: 1, minWidth: '150px' }}>
-                <span style={{ padding: '4px 12px', background: 'rgba(255,255,255,0.1)', borderRadius: '20px', fontSize: '0.85rem' }}>
+                <span style={{ padding: '4px 12px', background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 600 }}>
                   {scan.isFood === false ? (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY' ? 'Uncertain' : 'Not Food') : scan.category}
                 </span>
               </div>
@@ -124,15 +124,21 @@ const History = () => {
                 <div style={{ display: 'inline-flex', flexDirection: 'column' }}>
                   {scan.isFood !== false ? (
                     <>
-                      <span style={{ fontSize: '1.2rem', fontWeight: 'bold', color: typeof scan.score === 'number' ? getScoreColor(scan.score) : 'var(--primary-color)' }}>
-                        {typeof scan.score === 'number'
-                          ? `${scan.score}/100`
-                          : (typeof scan.confidence === 'number' ? `${Math.round(scan.confidence * 100)}%` : 'Classified')}
+                      <span style={{ fontSize: '1.15rem', fontWeight: 'bold', color: typeof (scan.finalQualityScore ?? scan.qualityScore) === 'number' ? getScoreColor(scan.finalQualityScore ?? scan.qualityScore) : 'var(--primary-color)' }}>
+                        {typeof scan.finalQualityScore === 'number'
+                          ? `${scan.finalQualityScore}/100`
+                          : (typeof scan.qualityScore === 'number'
+                            ? `${scan.qualityScore}/100`
+                            : 'Classified')}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>{scan.visualAssessmentStatus || 'Dish Classified'}</span>
+                      <span style={{ fontSize: '0.75rem', color: '#4b5563' }}>
+                        {typeof scan.finalQualityScore === 'number'
+                          ? 'Combined Quality'
+                          : (typeof scan.qualityScore === 'number' ? 'Visual assessment only' : (scan.visualAssessmentStatus || 'Dish Classified'))}
+                      </span>
                     </>
                   ) : (
-                    <span style={{ fontSize: '0.95rem', color: (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY') ? '#fbbf24' : 'var(--error-color)', fontWeight: 'bold' }}>Rejected</span>
+                    <span style={{ fontSize: '0.95rem', color: (scan.status === 'UNCERTAIN' || scan.status === 'LOW_IMAGE_QUALITY') ? '#d97706' : 'var(--error-color)', fontWeight: 'bold' }}>Rejected</span>
                   )}
                 </div>
               </div>

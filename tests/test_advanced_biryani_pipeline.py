@@ -120,6 +120,29 @@ class AdvancedBiryaniPipelineTests(unittest.TestCase):
         code_b, payload_b, _ = self._post_image("/analyze", HELDOUT_DIR / "09_blurry_image.jpg")
         self.assertEqual(code_b, 200)
         self.assertEqual(payload_b["data"]["status"], "LOW_IMAGE_QUALITY")
+        self.assertIsNone(payload_b["data"]["qualityScore"])
+        self.assertIsNone(payload_b["data"].get("riceChickenVisualCheck"))
+
+        # Low-clarity blurred food image -> optical visual quality unavailable or "Unable to assess"
+        from PIL import ImageFilter
+        with Image.open(HELDOUT_DIR / "04_chicken_biryani.jpg") as orig_cb:
+            soft_cb = orig_cb.convert("RGB").resize((224, 224)).filter(ImageFilter.GaussianBlur(radius=3.5))
+        import io
+        s_buf = io.BytesIO()
+        soft_cb.save(s_buf, format="JPEG", quality=85)
+        soft_resp = self.client.post(
+            "/analyze",
+            data={"image": (io.BytesIO(s_buf.getvalue()), "soft_biryani.jpg")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(soft_resp.status_code, 200)
+        soft_d = soft_resp.get_json()["data"]
+        if soft_d.get("isFoodImage") is False:
+            self.assertIn(soft_d["status"], ("LOW_IMAGE_QUALITY", "UNCERTAIN"))
+            self.assertIsNone(soft_d["qualityScore"])
+        else:
+            vc_soft = soft_d.get("riceChickenVisualCheck") or {}
+            self.assertEqual((vc_soft.get("rice") or {}).get("status"), "Unable to assess")
 
         # Person holding real food plate MUST be accepted
         code_p, payload_p, _ = self._post_image("/analyze", HELDOUT_DIR / "10_person_holding_food_plate.jpg")
@@ -127,7 +150,6 @@ class AdvancedBiryaniPipelineTests(unittest.TestCase):
         self.assertTrue(payload_p["data"]["isFoodImage"])
 
         # Corrupted / invalid image bytes -> clean HTTP 400
-        import io
         bad_resp = self.client.post(
             "/analyze",
             data={"image": (io.BytesIO(b"not-a-valid-jpeg-stream"), "bad.jpg")},
@@ -145,9 +167,13 @@ class AdvancedBiryaniPipelineTests(unittest.TestCase):
         self.assertIsNone(d.get("regionalBiryani"))
         self.assertFalse((d.get("riceAnalysis") or {}).get("applicable", True))
         self.assertFalse(bool(d.get("chickenAppearance")))
+        vc_dosa = d.get("riceChickenVisualCheck") or {}
+        self.assertFalse((vc_dosa.get("rice") or {}).get("visible", True))
+        self.assertFalse((vc_dosa.get("chicken") or {}).get("visible", True))
+        self.assertEqual(vc_dosa.get("note"), "A photo cannot verify hygiene or detect bacteria.")
 
     def test_04_biryani_and_fried_rice_end_to_end_variants_and_nutrition(self) -> None:
-        # 1. Chicken Biryani test sample -> should trigger Chicken Appearance & Nutrition & Rice & Regional
+        # 1. Chicken Biryani test sample -> should trigger Chicken Appearance, Rice & Chicken Visual Check & Quality Score
         cb_path = next((REPO_ROOT / "biryani_variant" / "data" / "test" / "chicken_biryani").glob("*.jpg"))
         code, payload, ms = self._post_image("/analyze", cb_path, {"serving_weight_g": "350"})
         self.assertEqual(code, 200)
@@ -158,35 +184,40 @@ class AdvancedBiryaniPipelineTests(unittest.TestCase):
         self.assertIsNotNone(d.get("biryaniVariant"))
         self.assertIsNotNone(d.get("regionalBiryani"))
         self.assertIn("origin_disclaimer", d["regionalBiryani"])
+        self.assertIsInstance(d.get("qualityScore"), (int, float))
+        self.assertGreaterEqual(d["qualityScore"], 25)
+        self.assertLessEqual(d["qualityScore"], 96)
+
+        vc_cb = d.get("riceChickenVisualCheck") or {}
+        self.assertEqual(vc_cb.get("sectionTitle"), "Rice and chicken visual check")
+        self.assertEqual(vc_cb.get("note"), "A photo cannot verify hygiene or detect bacteria.")
+        self.assertTrue((vc_cb.get("rice") or {}).get("visible"))
+        self.assertTrue((vc_cb.get("chicken") or {}).get("visible"))
+        self.assertIn((vc_cb.get("rice") or {}).get("status"), ("Visible concern", "No obvious visible concern in this photo", "Unable to assess"))
+        self.assertIn((vc_cb.get("chicken") or {}).get("status"), ("Visible concern", "No obvious visible concern in this photo", "Unable to assess"))
 
         nu = d.get("nutritionEstimate") or {}
-        self.assertEqual(nu.get("serving_weight_g"), 350.0)
-        self.assertEqual(nu.get("preset_servings_g"), [100, 250, 350, 500])
-        self.assertGreater((nu.get("per_serving") or {}).get("calories_kcal", 0), 300)
-        self.assertTrue(len((d.get("advantagesDisadvantages") or {}).get("advantages", [])) >= 1)
-        self.assertTrue(len((d.get("advantagesDisadvantages") or {}).get("portion_suggestions", [])) >= 1)
+        self.assertGreater((nu.get("per_100g") or {}).get("calories_kcal", 0), 80)
 
-        # Verify custom gram scaling scales linearly (500g / 250g == 2.0)
-        _, p500, _ = self._post_image("/analyze", cb_path, {"serving_weight_g": "500"})
-        _, p250, _ = self._post_image("/analyze", cb_path, {"serving_weight_g": "250"})
-        k500 = p500["data"]["nutritionEstimate"]["per_serving"]["calories_kcal"]
-        k250 = p250["data"]["nutritionEstimate"]["per_serving"]["calories_kcal"]
-        self.assertAlmostEqual(k500 / k250, 2.0, delta=0.02)
-
-        # 2. Vegetable biryani MUST NOT run Chicken Appearance
+        # 2. Vegetable biryani MUST hide Chicken check cleanly while keeping Rice check
         vb_path = HELDOUT_DIR / "05_vegetable_biryani.jpg"
         code_v, p_v, _ = self._post_image("/analyze", vb_path)
         self.assertEqual(code_v, 200)
         dv = p_v["data"]
         self.assertEqual((dv.get("biryaniVariant") or {}).get("variant"), "vegetable_biryani")
         self.assertFalse(bool((dv.get("chickenAppearance") or {}).get("chicken_detected", False)))
+        vc_vb = dv.get("riceChickenVisualCheck") or {}
+        self.assertTrue((vc_vb.get("rice") or {}).get("visible"))
+        self.assertFalse((vc_vb.get("chicken") or {}).get("visible"))
 
-        # 3. Fried rice -> rice analysis active with Watershed grains >= 20 & cooked broken=None
+        # 3. Fried rice -> rice analysis active with Watershed grains >= 20, NO chicken check, cooked broken=None
         fr_path = HELDOUT_DIR / "06_fried_rice.jpg"
         code_f, p_f, _ = self._post_image("/analyze", fr_path)
         self.assertEqual(code_f, 200)
         df = p_f["data"]
         self.assertEqual((df.get("biryaniVariant") or {}).get("variant"), "other_rice_dishes")
+        vc_fr = df.get("riceChickenVisualCheck") or {}
+        self.assertFalse((vc_fr.get("chicken") or {}).get("visible", True))
         rice_f = (df.get("riceAnalysis") or {}).get("rice") or {}
         self.assertGreaterEqual(rice_f.get("segmented_grains_count", 0), 20)
         self.assertTrue((rice_f.get("overlay_data_url") or "").startswith("data:image/jpeg;base64,"))

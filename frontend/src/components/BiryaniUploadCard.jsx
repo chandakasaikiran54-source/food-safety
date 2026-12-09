@@ -136,7 +136,8 @@ const BiryaniUploadCard = ({ compact = false }) => {
         maxWidth: compact ? '760px' : '860px',
         margin: '0 auto',
         padding: compact ? '28px' : '32px',
-        border: '1px solid rgba(59, 130, 246, 0.25)',
+        border: '1px solid #fed7aa',
+        backgroundColor: '#ffffff',
       }}
     >
       <div className="text-center mb-4">
@@ -149,17 +150,18 @@ const BiryaniUploadCard = ({ compact = false }) => {
             fontWeight: 700,
             letterSpacing: '0.04em',
             textTransform: 'uppercase',
-            background: 'rgba(59, 130, 246, 0.16)',
-            color: '#93c5fd',
+            background: '#fff7ed',
+            color: '#ea580c',
+            border: '1px solid #fed7aa',
             marginBottom: '12px',
           }}
         >
           MobileNetV2 TFLite Dish Classifier
         </span>
-        <h2 style={{ fontSize: compact ? '1.75rem' : '2rem', fontWeight: 800, marginBottom: '8px' }}>
+        <h2 style={{ fontSize: compact ? '1.75rem' : '2rem', fontWeight: 800, marginBottom: '8px', color: '#111827' }}>
           Biryani vs. Other Food Identifier
         </h2>
-        <p style={{ color: '#cbd5e1', fontSize: '0.96rem', maxWidth: '600px', margin: '0 auto' }}>
+        <p style={{ color: '#4b5563', fontSize: '0.96rem', maxWidth: '600px', margin: '0 auto' }}>
           Upload a food photo from your phone or computer to classify whether the dish is{' '}
           <strong>Biryani</strong> or <strong>Other Food</strong>.
         </p>
@@ -170,12 +172,12 @@ const BiryaniUploadCard = ({ compact = false }) => {
           role="alert"
           data-testid="upload-error"
           style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.14)',
-            color: '#fecaca',
+            backgroundColor: '#fef2f2',
+            color: '#991b1b',
             padding: '14px 16px',
             borderRadius: '10px',
             marginBottom: '20px',
-            border: '1px solid rgba(239, 68, 68, 0.5)',
+            border: '1px solid #fecaca',
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
@@ -191,11 +193,11 @@ const BiryaniUploadCard = ({ compact = false }) => {
         <div
           onClick={() => fileInputRef.current && fileInputRef.current.click()}
           style={{
-            border: '2px dashed rgba(148, 163, 184, 0.45)',
+            border: '2px dashed #fdba74',
             borderRadius: '12px',
             padding: '28px 20px',
             textAlign: 'center',
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            backgroundColor: '#fff7ed',
             cursor: 'pointer',
             marginBottom: '20px',
           }}
@@ -227,11 +229,11 @@ const BiryaniUploadCard = ({ compact = false }) => {
             </div>
           ) : (
             <div>
-              <FiUpload size={36} style={{ color: '#60a5fa', marginBottom: '12px' }} />
-              <p style={{ fontWeight: 600, color: '#f1f5f9', marginBottom: '6px' }}>
+              <FiUpload size={36} style={{ color: '#ea580c', marginBottom: '12px' }} />
+              <p style={{ fontWeight: 600, color: '#111827', marginBottom: '6px' }}>
                 Tap or click to upload a food photo
               </p>
-              <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+              <p style={{ fontSize: '0.85rem', color: '#4b5563' }}>
                 Supports JPG, PNG, and WEBP up to 10 MB
               </p>
             </div>
@@ -280,28 +282,28 @@ const BiryaniUploadCard = ({ compact = false }) => {
             marginTop: '24px',
             padding: '22px',
             borderRadius: '12px',
-            backgroundColor: result.status === 'NOT_FOOD' ? 'rgba(127, 29, 29, 0.25)' : 'rgba(120, 53, 15, 0.25)',
-            border: `1px solid ${result.status === 'NOT_FOOD' ? 'rgba(239, 68, 68, 0.55)' : 'rgba(245, 158, 11, 0.55)'}`,
+            backgroundColor: result.status === 'NOT_FOOD' ? '#fef2f2' : '#fffbeb',
+            border: `1px solid ${result.status === 'NOT_FOOD' ? '#fca5a5' : '#fcd34d'}`,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
             <FiAlertCircle
               size={28}
-              style={{ color: result.status === 'NOT_FOOD' ? '#f87171' : '#fbbf24', flexShrink: 0 }}
+              style={{ color: result.status === 'NOT_FOOD' ? '#dc2626' : '#d97706', flexShrink: 0 }}
             />
             <div>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', display: 'block' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block' }}>
                 Stage 1 Gatekeeper ({result.status || 'REJECTED'})
               </span>
               <h3
                 data-testid="rejection-message"
-                style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: result.status === 'NOT_FOOD' ? '#fecaca' : '#fde68a' }}
+                style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: result.status === 'NOT_FOOD' ? '#991b1b' : '#92400e' }}
               >
                 {result.message}
               </h3>
             </div>
           </div>
-          <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.9rem', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, color: '#4b5563', fontSize: '0.9rem', lineHeight: 1.5 }}>
             Stage 2 dish classification and nutritional/quality assessments were stopped because Stage 1 food validation did not confirm a clear food image.
           </p>
         </div>
@@ -314,8 +316,8 @@ const BiryaniUploadCard = ({ compact = false }) => {
             marginTop: '24px',
             padding: '22px',
             borderRadius: '12px',
-            backgroundColor: 'rgba(15, 23, 42, 0.78)',
-            border: `1px solid ${isBiryani ? 'rgba(16, 185, 129, 0.45)' : 'rgba(59, 130, 246, 0.45)'}`,
+            backgroundColor: '#fff7ed',
+            border: `1.5px solid ${isBiryani ? '#16a34a' : '#ea580c'}`,
           }}
         >
           <div
@@ -331,7 +333,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <FiCheckCircle
                 size={28}
-                style={{ color: isBiryani ? '#10b981' : '#60a5fa', flexShrink: 0 }}
+                style={{ color: isBiryani ? '#16a34a' : '#ea580c', flexShrink: 0 }}
               />
               <div>
                 <span
@@ -339,7 +341,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
                     fontSize: '0.75rem',
                     textTransform: 'uppercase',
                     letterSpacing: '0.05em',
-                    color: '#94a3b8',
+                    color: '#4b5563',
                     display: 'block',
                   }}
                 >
@@ -351,7 +353,7 @@ const BiryaniUploadCard = ({ compact = false }) => {
                     margin: 0,
                     fontSize: '1.6rem',
                     fontWeight: 800,
-                    color: isBiryani ? '#34d399' : '#93c5fd',
+                    color: isBiryani ? '#15803d' : '#c2410c',
                   }}
                 >
                   {result.prediction}
@@ -365,8 +367,9 @@ const BiryaniUploadCard = ({ compact = false }) => {
                 borderRadius: '999px',
                 fontWeight: 700,
                 fontSize: '0.9rem',
-                background: isBiryani ? 'rgba(16, 185, 129, 0.16)' : 'rgba(59, 130, 246, 0.16)',
-                color: isBiryani ? '#6ee7b7' : '#bfdbfe',
+                background: '#ffffff',
+                border: '1px solid #fed7aa',
+                color: isBiryani ? '#15803d' : '#c2410c',
               }}
             >
               Model Score: {typeof rawScore === 'number' ? rawScore.toFixed(6) : 'N/A'}
@@ -385,14 +388,14 @@ const BiryaniUploadCard = ({ compact = false }) => {
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#ffffff',
+                border: '1px solid #fed7aa',
               }}
             >
-              <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.75rem', color: '#4b5563', display: 'block', textTransform: 'uppercase' }}>
                 Biryani Score
               </span>
-              <strong data-testid="prediction-score" style={{ fontSize: '1.15rem', color: '#f8fafc' }}>
+              <strong data-testid="prediction-score" style={{ fontSize: '1.15rem', color: '#111827' }}>
                 {typeof rawScore === 'number'
                   ? `${rawScore.toFixed(6)} (${(rawScore * 100).toFixed(2)}%)`
                   : 'N/A'}
@@ -403,14 +406,14 @@ const BiryaniUploadCard = ({ compact = false }) => {
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#ffffff',
+                border: '1px solid #fed7aa',
               }}
             >
-              <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.75rem', color: '#4b5563', display: 'block', textTransform: 'uppercase' }}>
                 Decision Threshold
               </span>
-              <strong style={{ fontSize: '1.15rem', color: '#f8fafc' }}>
+              <strong style={{ fontSize: '1.15rem', color: '#111827' }}>
                 {typeof result.decision_threshold === 'number'
                   ? result.decision_threshold.toFixed(3)
                   : 'N/A'}
@@ -421,14 +424,14 @@ const BiryaniUploadCard = ({ compact = false }) => {
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#ffffff',
+                border: '1px solid #fed7aa',
               }}
             >
-              <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.75rem', color: '#4b5563', display: 'block', textTransform: 'uppercase' }}>
                 Model Runtime
               </span>
-              <strong style={{ fontSize: '0.95rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <strong style={{ fontSize: '0.95rem', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <FiCpu /> {result.model_info?.checkpoint || 'biryani_classifier.tflite'}
               </strong>
             </div>
@@ -438,8 +441,9 @@ const BiryaniUploadCard = ({ compact = false }) => {
             style={{
               padding: '10px 12px',
               borderRadius: '8px',
-              background: 'rgba(255, 255, 255, 0.03)',
-              color: '#94a3b8',
+              background: '#ffffff',
+              border: '1px solid #fed7aa',
+              color: '#4b5563',
               fontSize: '0.84rem',
               display: 'flex',
               alignItems: 'flex-start',

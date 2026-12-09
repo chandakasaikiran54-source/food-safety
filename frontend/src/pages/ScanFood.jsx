@@ -8,7 +8,6 @@ const ScanFood = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [servingWeight, setServingWeight] = useState(250);
   const [error, setError] = useState('');
   const [cameraLoading, setCameraLoading] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
@@ -140,7 +139,7 @@ const ScanFood = () => {
 
     const formData = new FormData();
     formData.append('image', file);
-    formData.append('serving_weight_g', String(servingWeight));
+    formData.append('serving_weight_g', '100');
 
     try {
       const res = await api.post('/scans/analyze', formData);
@@ -170,39 +169,25 @@ const ScanFood = () => {
   }, []);
 
   return (
-    <div className="animate-fade-in" style={{ padding: '40px 5%', maxWidth: '800px', margin: '0 auto' }}>
-      <h2 className="text-center mb-8">Scan Your Food</h2>
+    <div className="animate-fade-in" style={{ padding: '32px 5%', maxWidth: '720px', margin: '0 auto' }}>
+      <h2 className="text-center mb-6" style={{ color: '#111827', fontWeight: 800 }}>Scan Your Food</h2>
       
-      {error && <div className="text-error mb-4 text-center glass-card" style={{ padding: '16px', borderColor: 'var(--error-color)' }}>{error}</div>}
+      {error && <div className="text-error mb-4 text-center glass-card" style={{ padding: '16px', borderColor: 'var(--error-color)', background: '#fef2f2' }}>{error}</div>}
 
-      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: '400px', justifyContent: 'center' }}>
+      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: '360px', justifyContent: 'center', borderTop: '4px solid var(--primary-color)' }}>
         
         {loading ? (
           <div className="text-center" style={{ padding: '20px' }}>
-            <FiRefreshCw size={48} color="var(--primary-color)" style={{ animation: 'spin 1.4s linear infinite', marginBottom: '16px' }} />
+            <FiRefreshCw size={46} color="var(--primary-color)" style={{ animation: 'spin 1.4s linear infinite', marginBottom: '16px' }} />
             <style>{`@keyframes spin { 100% { transform: rotate(360deg); } }`}</style>
-            <h3>Running Multi-Stage FoodSafe AI Analysis...</h3>
-            <p style={{ color: '#cbd5e1', marginTop: '8px', fontSize: '0.92rem' }}>
-              Stage 1 Food Validation → Dish &amp; Regional Biryani Classification → Rice Watershed &amp; Nutrition Estimation
+            <h3 style={{ color: '#111827' }}>Analyzing Food Image...</h3>
+            <p style={{ color: '#4b5563', marginTop: '8px', fontSize: '0.92rem' }}>
+              Inspecting dish type, rice grains, surface appearance, and estimated calories per 100 g
             </p>
           </div>
         ) : imagePreview ? (
           <div style={{ width: '100%', textAlign: 'center' }}>
-            <img src={imagePreview} alt="Captured food" style={{ maxWidth: '100%', maxHeight: '360px', borderRadius: '8px', marginBottom: '16px' }} />
-            <div style={{ marginBottom: '18px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Estimated Serving:</span>
-              {[100, 250, 350, 500].map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  className={`btn ${servingWeight === w ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '4px 10px', fontSize: '0.82rem' }}
-                  onClick={() => setServingWeight(w)}
-                >
-                  {w}g
-                </button>
-              ))}
-            </div>
+            <img src={imagePreview} alt="Captured food" style={{ maxWidth: '100%', maxHeight: '340px', borderRadius: '10px', marginBottom: '20px', border: '1px solid #fed7aa' }} />
             <div className="flex justify-center gap-4">
               <button className="btn btn-secondary" onClick={handleRetake} disabled={loading}>Retake</button>
               <button className="btn btn-primary" onClick={handleAnalyze} disabled={loading}>Analyze Food</button>
@@ -210,7 +195,7 @@ const ScanFood = () => {
           </div>
         ) : stream ? (
           <div style={{ width: '100%', textAlign: 'center' }}>
-            {cameraLoading && !videoReady && <p style={{ color: '#cbd5e1', marginBottom: '16px' }}>Starting camera...</p>}
+            {cameraLoading && !videoReady && <p style={{ color: '#4b5563', marginBottom: '16px' }}>Starting camera...</p>}
             <video 
               ref={videoRef} 
               autoPlay 
@@ -251,8 +236,8 @@ const ScanFood = () => {
               <FiCamera style={{ marginRight: '8px' }} /> Open Camera
             </button>
             <div style={{ position: 'relative', textAlign: 'center' }}>
-              <hr style={{ borderColor: 'var(--glass-border)' }} />
-              <span style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', background: 'var(--card-bg)', padding: '0 10px', color: '#cbd5e1' }}>OR</span>
+              <hr style={{ borderColor: '#fed7aa' }} />
+              <span style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', background: '#ffffff', padding: '0 10px', color: '#6b7280', fontWeight: 600 }}>OR</span>
             </div>
             <label className="btn btn-secondary w-full" style={{ padding: '16px', cursor: 'pointer' }}>
               <FiUpload style={{ marginRight: '8px' }} /> Upload Image

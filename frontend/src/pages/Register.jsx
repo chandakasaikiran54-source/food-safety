@@ -48,14 +48,14 @@ const Register = () => {
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-      <div className="glass-card" style={{ width: '100%', maxWidth: '400px' }}>
-        <h2 className="text-center mb-4">Register</h2>
+    <div className="animate-fade-in" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh', padding: '20px' }}>
+      <div className="glass-card" style={{ width: '100%', maxWidth: '420px', borderTop: '4px solid var(--primary-color)' }}>
+        <h2 className="text-center mb-4" style={{ color: '#111827' }}>Register</h2>
         {error && (
           <div role="alert" className="text-error mb-4 text-center">
             <div>{error}</div>
             {duplicateEmail && (
-              <div className="text-sm" style={{ marginTop: '6px', color: '#cbd5e1' }}>
+              <div className="text-sm" style={{ marginTop: '6px', color: '#4b5563' }}>
                 <Link to="/login" style={{ color: 'var(--primary-color)', textDecoration: 'underline' }}>Log in</Link>
                 {' or '}
                 <Link to="/forgot-password" style={{ color: 'var(--primary-color)', textDecoration: 'underline' }}>recover password</Link>
